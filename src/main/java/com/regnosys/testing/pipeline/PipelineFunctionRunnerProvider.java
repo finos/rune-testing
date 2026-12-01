@@ -32,6 +32,13 @@ import javax.xml.validation.Validator;
 @ImplementedBy(PipelineFunctionRunnerProviderImpl.class)
 public interface PipelineFunctionRunnerProvider {
 
+    /**
+     * @param defaultJsonObjectWriter the output writer when the function's output has no explicit format; it is
+     *                                used as given
+     * @param sortJsonPropertiesAlphabetically whether a {@code JSON} output writer built from the function's
+     *                                {@code @Projection} or the pipeline serialisation sorts properties
+     *                                alphabetically; other formats keep their own order
+     */
     PipelineFunctionRunner create(TransformType transformType,
                                   Class<? extends RosettaModelObject> inputType,
                                   Class<?> functionType,

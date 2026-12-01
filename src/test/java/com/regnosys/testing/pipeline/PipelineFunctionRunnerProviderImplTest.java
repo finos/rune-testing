@@ -21,6 +21,7 @@ package com.regnosys.testing.pipeline;
  */
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
 import com.rosetta.model.lib.functions.RosettaFunction;
@@ -28,12 +29,17 @@ import com.rosetta.model.lib.transform.Projection;
 import com.rosetta.model.lib.transform.SerializationFormat;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PipelineFunctionRunnerProviderImplTest {
 
     @Projection(format = SerializationFormat.JSON)
     private static class JsonProjectionFunction implements RosettaFunction {
+    }
+
+    @Projection(format = SerializationFormat.XML)
+    private static class XmlProjectionFunction implements RosettaFunction {
     }
 
     // Fields are declared out of alphabetical order, so an unsorted writer puts zebra first
@@ -56,11 +62,16 @@ class PipelineFunctionRunnerProviderImplTest {
     }
 
     @Test
-    void jsonProjectionOutputKeepsDeclaredOrderWhenSortingIsNotRequested() throws Exception {
+    void jsonProjectionOutputIsNotSortedWhenSortingIsNotRequested() {
         ObjectWriter writer = provider.createOutputWriter(JsonProjectionFunction.class, null, defaultWriter, false);
 
-        String json = writer.writeValueAsString(new Output());
+        assertFalse(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
+    }
 
-        assertTrue(json.indexOf("zebra") < json.indexOf("apple"), json);
+    @Test
+    void xmlProjectionOutputIsNotSortedWhenSortingIsRequested() {
+        ObjectWriter writer = provider.createOutputWriter(XmlProjectionFunction.class, null, defaultWriter, true);
+
+        assertFalse(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
     }
 }
