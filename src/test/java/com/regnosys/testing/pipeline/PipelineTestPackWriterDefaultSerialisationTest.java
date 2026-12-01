@@ -31,16 +31,13 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 /**
  * Verifies {@link PipelineTestPackWriter} resolves its default JSON mapper through
- * {@link com.regnosys.testing.serialisation.DefaultModelSerialisation} rather than the previously
- * hard-coded legacy mapper — the same wiring {@link com.regnosys.testing.transform.TransformTestExtension}
- * got in Step T1.
+ * {@link com.regnosys.testing.serialisation.DefaultModelSerialisation}, as
+ * {@link com.regnosys.testing.transform.TransformTestExtension} does.
  * <p>
  * This module's own test classpath carries no {@code rune-config.yml}/{@code rosetta-config.yml}, so it
- * exercises (and guards) the backward-compatible leg: a model that does not opt in keeps today's legacy
- * behaviour, unchanged. The {@code RUNE_JSON} leg is covered directly against the resolver in
- * {@code DefaultModelSerialisationTest}, which controls the classloader; {@link PipelineTestPackWriter}
- * always resolves from {@code this.getClass().getClassLoader()}, so it is not independently overridable
- * from a test in the same module.
+ * guards the legacy leg: a model that does not opt in keeps the legacy mapper. The {@code RUNE_JSON} leg is
+ * covered against the resolver in {@code DefaultModelSerialisationTest}, which controls the classloader; a
+ * test here could cover it by overriding {@link PipelineTestPackWriter#defaultSerialisation()}.
  */
 class PipelineTestPackWriterDefaultSerialisationTest {
 
