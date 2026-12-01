@@ -20,6 +20,7 @@ package com.regnosys.testing.pipeline;
  * ===============
  */
 
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.google.inject.Injector;
@@ -32,6 +33,7 @@ import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.regnosys.rosetta.common.transform.TransformType;
 import com.regnosys.rosetta.common.validation.RosettaTypeValidator;
 import com.rosetta.model.lib.RosettaModelObject;
+import com.rosetta.model.lib.transform.SerializationFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,6 +69,7 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
                                          PipelineModel.Serialisation outputSerialisation,
                                          ObjectMapper defaultJsonObjectMapper,
                                          ObjectWriter defaultJsonObjectWriter,
+                                         boolean sortJsonPropertiesAlphabetically,
                                          Validator outputXsdValidator) {
         // Each side resolves from the function's @Ingest/@Projection annotation (the model's source of
         // truth), falling back to the deprecated pipeline serialisation for models generated before
@@ -75,9 +78,7 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
         ObjectMapper inputObjectMapper = TransformSerializationResolver.input(functionType, inputSerialisation)
                 .map(serialization -> mapperFactory.create(serialization, functionType))
                 .orElse(defaultJsonObjectMapper);
-        ObjectWriter outputObjectWriter = TransformSerializationResolver.output(functionType, outputSerialisation)
-                .map(serialization -> mapperFactory.createWriter(serialization, functionType))
-                .orElse(defaultJsonObjectWriter);
+        ObjectWriter outputObjectWriter = createOutputWriter(functionType, outputSerialisation, defaultJsonObjectWriter, sortJsonPropertiesAlphabetically);
 
         return createTestPackFunctionRunner(transformType,
                 functionType,
@@ -85,6 +86,31 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
                 inputObjectMapper,
                 outputObjectWriter,
                 outputXsdValidator);
+    }
+
+    /**
+     * The writer for the function's output: the one its {@code @Projection}/{@code @Ingest} format (or the
+     * deprecated pipeline serialisation) calls for, else {@code defaultJsonObjectWriter}.
+     * <p>
+     * {@code sortJsonPropertiesAlphabetically} applies to a {@code JSON} format only. Without it Jackson writes
+     * properties in reflection order, which the JVM does not keep the same from one run to the next. Rune-json
+     * has its own canonical order, and the order of XML, CSV and FIX output is set by their configuration.
+     */
+    @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
+    ObjectWriter createOutputWriter(Class<?> functionType,
+                                    PipelineModel.Serialisation outputSerialisation,
+                                    ObjectWriter defaultJsonObjectWriter,
+                                    boolean sortJsonPropertiesAlphabetically) {
+        return TransformSerializationResolver.output(functionType, outputSerialisation)
+                .map(serialization -> {
+                    ObjectMapper mapper = mapperFactory.create(serialization, functionType);
+                    if (serialization.getFormat() == SerializationFormat.JSON) {
+                        mapper.setConfig(mapper.getSerializationConfig()
+                                .with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, sortJsonPropertiesAlphabetically));
+                    }
+                    return mapper.writerWithDefaultPrettyPrinter();
+                })
+                .orElse(defaultJsonObjectWriter);
     }
 
     private <IN extends RosettaModelObject> PipelineFunctionRunner createTestPackFunctionRunner(TransformType transformType,

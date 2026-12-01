@@ -39,5 +39,6 @@ public interface PipelineFunctionRunnerProvider {
                                   PipelineModel.Serialisation outputSerialisation,
                                   ObjectMapper defaultJsonObjectMapper,
                                   ObjectWriter defaultJsonObjectWriter,
+                                  boolean sortJsonPropertiesAlphabetically,
                                   Validator outputXsdValidator);
 }
