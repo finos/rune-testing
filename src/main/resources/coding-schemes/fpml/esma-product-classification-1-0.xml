@@ -507,9 +507,9 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Fixed-to-Fixed 'multi-currency swaps' or ‘cross-currency swaps’ and
-                    futures/forwards on Fixed-to-Fixed 'multi-currency swaps' or ‘cross-currency
-                    swaps’</SimpleValue>
+            <SimpleValue>Fixed-to-Fixed 'multi-currency swaps' or 'cross-currency swaps' and
+                    futures/forwards on Fixed-to-Fixed 'multi-currency swaps' or 'cross-currency
+                    swaps'</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -532,9 +532,9 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Fixed-to-Float 'multi-currency swaps' or ‘cross-currency swaps’ and
-                    futures/forwards on Fixed-to-Float 'multi-currency swaps' or ‘cross-currency
-                    swaps’</SimpleValue>
+            <SimpleValue>Fixed-to-Float 'multi-currency swaps' or 'cross-currency swaps' and
+                    futures/forwards on Fixed-to-Float 'multi-currency swaps' or 'cross-currency
+                    swaps'</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -557,9 +557,9 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Float-to-Float 'multi-currency swaps' or ‘cross-currency swaps’ and
-                    futures/forwards on Float-to-Float 'multi-currency swaps' or ‘cross-currency
-                    swaps’</SimpleValue>
+            <SimpleValue>Float-to-Float 'multi-currency swaps' or 'cross-currency swaps' and
+                    futures/forwards on Float-to-Float 'multi-currency swaps' or 'cross-currency
+                    swaps'</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -593,9 +593,9 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Inflation 'multi-currency swaps' or ‘cross-currency swaps’ and
-                    futures/forwards on Inflation 'multi-currency swaps' or ‘cross-currency
-                    swaps’</SimpleValue>
+            <SimpleValue>Inflation 'multi-currency swaps' or 'cross-currency swaps' and
+                    futures/forwards on Inflation 'multi-currency swaps' or 'cross-currency
+                    swaps'</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -618,9 +618,9 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Overnight Index Swap (OIS) 'multi-currency swaps' or ‘cross-currency
-                    swaps’ and futures/forwards on Overnight Index Swap (OIS) 'multi-currency swaps'
-                    or ‘cross-currency swaps’</SimpleValue>
+            <SimpleValue>Overnight Index Swap (OIS) 'multi-currency swaps' or 'cross-currency
+                    swaps' and futures/forwards on Overnight Index Swap (OIS) 'multi-currency swaps'
+                    or 'cross-currency swaps'</SimpleValue>
          </Value>
       </Row>
       <Row>
