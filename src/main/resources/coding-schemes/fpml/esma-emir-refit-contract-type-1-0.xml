@@ -3,7 +3,7 @@
    <Annotation>
       <Description>
          <doc:definition>Defines a contract type classification under ESMA EMIR Refit Commission
-            Delegated Regulation (EU) 2022/1855 Table 2 Section 2b – Contract information field 2.10
+            Delegated Regulation (EU) 2022/1855 Table 2 Section 2b - Contract information field 2.10
             Contract type.</doc:definition>
          <doc:publicationDate>2023-11-03</doc:publicationDate>
       </Description>
