@@ -4,7 +4,7 @@
       <Description>
          <doc:definition>The pricing context field has dual usage: 1) It can be used, in a
             recordkeeping submission, to explain why the trade was not publicly reported (i.e. why
-            there isn’t an associated public price report); or, in case the trade is publicly
+            there isn't an associated public price report); or, in case the trade is publicly
             reported, to explain why the public report may not reflect market price. 2)In the
             context of a real-time report, the field describes why the price of a trade may not have
             been representative of market price, e.g. in according with SEC SBSR requirements. In
