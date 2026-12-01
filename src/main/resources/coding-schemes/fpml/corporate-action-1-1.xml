@@ -63,8 +63,8 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Corporate action triggered by a bonus issue. A bonus issue or bonus share
-                    is a free share of stock given to current shareholders in a company, based upon
+            <SimpleValue>Corporate action triggered by a bonus issue. A bonus issue or bonus share
+                    is a free share of stock given to current shareholders in a company, based upon
                     the number of shares that the shareholder already owns. While the issue of bonus
                     shares increases the total number of shares issued and owned, it does not change
                     the value of the company. The value maps closely to the ISO code (BONU) defined
@@ -81,7 +81,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Corporate action triggered by a Class Action. An action where an
+            <SimpleValue>Corporate action triggered by a Class Action. An action where an
                     individual represents a group in a court claim. The judgment from the suit is
                     for all the members of the group (class). The value maps closely to the ISO code
                     (CLSA) defined as the situation where interested parties seek restitution for
@@ -176,10 +176,10 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Corporate action triggered by a merger. Mergers and acquisitions
+            <SimpleValue>Corporate action triggered by a merger. Mergers and acquisitions
                     (abbreviated M&amp;A) is an aspect of corporate strategy, corporate finance
-                    and management dealing with the buying, selling, dividing and combining of
-                    different companies and similar entities that can help an enterprise grow
+                    and management dealing with the buying, selling, dividing and combining of
+                    different companies and similar entities that can help an enterprise grow
                     rapidly in its sector or location of origin, or a new field or new location,
                     without creating a subsidiary, other child entity or using a joint venture. The
                     distinction between a "merger" and an "acquisition" has become increasingly
@@ -219,7 +219,7 @@
          </Value>
          <Value>
             <SimpleValue>Corporate action triggered by a spin Off. A spin-out, also known as a
-                    spin-off or a starburst, refers to a type of corporate action where a company
+                    spin-off or a starburst, refers to a type of corporate action where a company
                     "splits off" sections of itself as a separate business. The value maps closely
                     to the ISO code (SOFF) defined as a a distribution of subsidiary stock to the
                     shareholders of the parent company without a surrender of shares. Spin-off
@@ -248,9 +248,9 @@
          </Value>
          <Value>
             <SimpleValue>Corporate action triggered by a stock split. A stock split or stock
-                    divide increases the number of shares in a public company. The price is adjusted
-                    such that the before and after market capitalization of the company remains the
-                    same and dilutiondoes not occur. The value maps closely to the ISO code (SPLF)
+                    divide increases the number of shares in a public company. The price is adjusted
+                    such that the before and after market capitalization of the company remains the
+                    same and dilutiondoes not occur. The value maps closely to the ISO code (SPLF)
                     defined as a distribution of subsidiary stock to the shareholders of the parent
                     company without a surrender of shares. Spin-off represents a form of divestiture
                     usually resulting in an independent company or in an existing company. For
@@ -265,7 +265,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>Corporate action triggered by a takeover. A takeover is the purchase of
+            <SimpleValue>Corporate action triggered by a takeover. A takeover is the purchase of
                     onecompany (the target) by another (the acquirer, or bidder). The value maps to
                     the ISO code (TEND) but is finer grained than TEND which emcompasses
                     Tender/Acquisition/Takeover/Purchase Offer/Buyback. ISO defines the TEND code as
