@@ -574,10 +574,11 @@ public class PipelineTestPackWriterTest {
 
         List<ObjectWriter> defaultWritersByRun = new ArrayList<>();
         PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
-                                                             defaultJsonObjectMapper, defaultJsonObjectWriter, outputXsdValidator) -> {
+                                                             defaultJsonObjectMapper, defaultJsonObjectWriter, sortJsonPropertiesAlphabetically,
+                                                             outputXsdValidator) -> {
             defaultWritersByRun.add(defaultJsonObjectWriter);
             return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
-                    defaultJsonObjectMapper, defaultJsonObjectWriter, outputXsdValidator);
+                    defaultJsonObjectMapper, defaultJsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator);
         };
         PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
 
