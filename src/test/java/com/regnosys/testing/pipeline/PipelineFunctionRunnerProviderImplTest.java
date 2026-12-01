@@ -24,6 +24,7 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
+import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.rosetta.model.lib.functions.RosettaFunction;
 import com.rosetta.model.lib.transform.Projection;
 import com.rosetta.model.lib.transform.SerializationFormat;
@@ -42,9 +43,12 @@ class PipelineFunctionRunnerProviderImplTest {
     private static class XmlProjectionFunction implements RosettaFunction {
     }
 
-    // Fields are declared out of alphabetical order, so an unsorted writer puts zebra first
+    private static class UnannotatedFunction implements RosettaFunction {
+    }
+
+    // Declared out of alphabetical order, so only a sorting writer is sure to put apple first
     @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
-    private static class Output {
+    private static class FieldsOutOfAlphabeticalOrder {
         private final String zebra = "z";
         private final String apple = "a";
     }
@@ -56,9 +60,21 @@ class PipelineFunctionRunnerProviderImplTest {
     void jsonProjectionOutputIsSortedWhenSortingIsRequested() throws Exception {
         ObjectWriter writer = provider.createOutputWriter(JsonProjectionFunction.class, null, defaultWriter, true);
 
-        String json = writer.writeValueAsString(new Output());
+        String json = writer.writeValueAsString(new FieldsOutOfAlphabeticalOrder());
 
+        assertTrue(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
         assertTrue(json.indexOf("apple") < json.indexOf("zebra"), json);
+        assertTrue(json.contains("\n"), "pretty-printed: " + json);
+    }
+
+    @Test
+    @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
+    void jsonPipelineSerialisationOutputIsSortedWhenSortingIsRequested() {
+        PipelineModel.Serialisation json = new PipelineModel.Serialisation(PipelineModel.Serialisation.Format.JSON, null);
+
+        ObjectWriter writer = provider.createOutputWriter(UnannotatedFunction.class, json, defaultWriter, true);
+
+        assertTrue(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
     }
 
     @Test
