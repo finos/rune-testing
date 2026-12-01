@@ -103,7 +103,7 @@
         <guava.version>33.8.0-jre</guava.version>
         <!-- org.checkerframework.checker.nullness.qual.Nullable, used by RosettaFileNameValidator -
              guava up to 33.7 supplied a @Nullable transitively, 33.7 dropped it -->
-        <checker-qual.version>3.43.0</checker-qual.version>
+        <checker-qual.version>4.4.0</checker-qual.version>
         <plexus-utils.version>3.6.1</plexus-utils.version>
         <!-- Pins the jackson-databind that arrives transitively via rune-common,
              so a scan does not depend on which rune-common snapshot is deployed -->
