@@ -96,8 +96,8 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
     }
 
     /**
-     * The writer for the function's output: the one its {@code @Projection}/{@code @Ingest} format (or the
-     * deprecated pipeline serialisation) calls for, else {@code defaultJsonObjectWriter}.
+     * The writer for the function's output: the one its {@code @Projection} format (or the deprecated pipeline
+     * serialisation) calls for, else {@code defaultJsonObjectWriter}.
      * <p>
      * {@code sortJsonPropertiesAlphabetically} applies to a {@code JSON} format only. Without it Jackson writes
      * properties in reflection order, which the JVM does not keep the same from one run to the next. Rune-json
