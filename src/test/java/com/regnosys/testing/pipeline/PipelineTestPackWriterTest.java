@@ -23,6 +23,9 @@ package com.regnosys.testing.pipeline;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.regnosys.rosetta.common.transform.FunctionNameHelper;
 import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.regnosys.rosetta.common.transform.TestPackModel;
 import com.regnosys.rosetta.common.transform.TransformType;
@@ -56,6 +59,25 @@ public class PipelineTestPackWriterTest {
 
     @Inject
     PipelineTestHelper helper;
+
+    @Inject
+    PipelineTreeBuilder pipelineTreeBuilder;
+
+    @Inject
+    PipelineModelBuilder pipelineModelBuilder;
+
+    @Inject
+    FunctionNameHelper functionNameHelper;
+
+    @Inject
+    PipelineFunctionRunnerProvider functionRunnerProvider;
+
+    // Declared out of alphabetical order, so only a sorting writer is sure to put apple first
+    @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+    private static class FieldsOutOfAlphabeticalOrder {
+        private final String zebra = "z";
+        private final String apple = "a";
+    }
 
     @BeforeEach
     void setUp() {
@@ -545,6 +567,33 @@ public class PipelineTestPackWriterTest {
         assertFileExists(tempDir, "projection/output/start/middle-a/end-b/test-pack/1/sample-1-2.json");
     }
 
+    @Test
+    void eachRunAppliesItsOwnSortSettingToTheDefaultWriter(@TempDir Path tempDir) throws Exception {
+        Path testPackPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack"));
+        Files.write(testPackPath.resolve("sample.json"), "{\"name\": \"1\"}".getBytes());
+
+        List<ObjectWriter> defaultWritersByRun = new ArrayList<>();
+        PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                                                             defaultJsonObjectMapper, defaultJsonObjectWriter, sortJsonPropertiesAlphabetically,
+                                                             outputXsdValidator) -> {
+            defaultWritersByRun.add(defaultJsonObjectWriter);
+            return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                    defaultJsonObjectMapper, defaultJsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator);
+        };
+        PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
+
+        writer.writeTestPacks(new PipelineTreeConfig().starting(TransformType.ENRICH, helper.startClass())
+                .strictUniqueIds().withWritePath(tempDir).withSortJsonPropertiesAlphabetically(true));
+        writer.writeTestPacks(new PipelineTreeConfig().starting(TransformType.ENRICH, helper.startClass())
+                .strictUniqueIds().withWritePath(tempDir).withSortJsonPropertiesAlphabetically(false));
+
+        assertEquals(2, defaultWritersByRun.size());
+        // A mapper shared between runs keeps the serializer the sorted run built, so write with the sorted run's writer first
+        defaultWritersByRun.get(0).writeValueAsString(new FieldsOutOfAlphabeticalOrder());
+        String unsorted = defaultWritersByRun.get(1).writeValueAsString(new FieldsOutOfAlphabeticalOrder());
+
+        assertTrue(unsorted.indexOf("zebra") < unsorted.indexOf("apple"), unsorted);
+    }
 
     private static void assertFileExists(Path tempDir, String fileName) {
         assertTrue(Files.exists(tempDir.resolve(fileName)), String.format("File not found %s", fileName));

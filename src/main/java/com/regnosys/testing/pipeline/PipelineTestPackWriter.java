@@ -81,11 +81,6 @@ public class PipelineTestPackWriter {
     // Named, so they can be told apart in logs and thread dumps; daemons, so a stuck pool can't keep the JVM alive
     private static final ThreadFactory WORKER_THREADS = new ThreadFactoryBuilder().setNameFormat("testpack-worker-%d").setDaemon(true).build();
 
-    // The default JSON mapper/writer for a transform side with no explicit format: the model's configured
-    // defaultSerialisationFormat (rune-json or legacy), read from its rune-config.yml/rosetta-config.yml.
-    private final DefaultModelSerialisation defaultSerialisation = DefaultModelSerialisation.resolve(this.getClass().getClassLoader());
-    private final ObjectMapper defaultJsonObjectMapper = defaultSerialisation.getObjectMapper();
-
     private final PipelineTreeBuilder pipelineTreeBuilder;
     private final PipelineModelBuilder pipelineModelBuilder;
     private final PipelineFunctionRunnerProvider functionRunnerProvider;
@@ -128,6 +123,8 @@ public class PipelineTestPackWriter {
 
         LOGGER.debug("Starting test pack Generation");
         ObjectWriter configObjectWriter = ObjectMapperGenerator.createWriterMapper().writerWithDefaultPrettyPrinter();
+        DefaultModelSerialisation defaultSerialisation = defaultSerialisation();
+        ObjectMapper jsonObjectMapper = defaultSerialisation.getObjectMapper();
         ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(config.isSortJsonPropertiesAlphabetically());
 
         Path resourcesPath = config.getWritePath();
@@ -179,7 +176,7 @@ public class PipelineTestPackWriter {
                     if (!filteredTestPackToSamples.isEmpty()) {
                         // One pipeline model and function runner per node, shared by all its test packs and samples
                         PipelineModel pipeline = pipelineModelBuilder.build(pipelineNode, config);
-                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipeline, config, jsonObjectWriter);
+                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipeline, config, jsonObjectMapper, jsonObjectWriter);
                         for (String testPackId : filteredTestPackToSamples.keySet()) {
                             List<Path> inputSamplesForTestPack = filteredTestPackToSamples.get(testPackId);
                             runs.add(startTestPack(resourcesPath, inputPath, outputPath, testPackId, inputSamplesForTestPack, pipelineNode, pipeline, functionRunner, executor));
@@ -265,10 +262,20 @@ public class PipelineTestPackWriter {
     }
 
     /**
+     * The default JSON mapper/writer for a transform side with no explicit format: the model's configured
+     * defaultSerialisationFormat (rune-json or legacy), read from its rune-config.yml/rosetta-config.yml.
+     * Resolved for each run, so each run's config (such as sortJsonPropertiesAlphabetically) gets a mapper of its
+     * own rather than one a previous run has already configured and used.
+     */
+    DefaultModelSerialisation defaultSerialisation() {
+        return DefaultModelSerialisation.resolve(this.getClass().getClassLoader());
+    }
+
+    /**
      * Creates the function runner for a node: it reads each input sample, runs the node's function, post-processes and
      * validates the result, and serialises it.
      */
-    private PipelineFunctionRunner createFunctionRunner(PipelineModel pipeline, PipelineTreeConfig config, ObjectWriter jsonObjectWriter) {
+    private PipelineFunctionRunner createFunctionRunner(PipelineModel pipeline, PipelineTreeConfig config, ObjectMapper jsonObjectMapper, ObjectWriter jsonObjectWriter) {
         PipelineModel.Transform transform = pipeline.getTransform();
         Class<? extends RosettaModelObject> inputType = toClass(transform.getInputType());
         Class<? extends RosettaModelObject> functionType = toClass(transform.getFunction());
@@ -283,7 +290,7 @@ public class PipelineTestPackWriter {
                 functionType,
                 pipeline.getInputSerialisation(),
                 pipeline.getOutputSerialisation(),
-                defaultJsonObjectMapper,
+                jsonObjectMapper,
                 jsonObjectWriter,
                 config.isSortJsonPropertiesAlphabetically(),
                 outputXsdValidator);

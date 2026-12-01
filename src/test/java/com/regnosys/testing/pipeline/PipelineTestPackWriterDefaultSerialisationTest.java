@@ -26,41 +26,38 @@ import org.finos.rune.mapper.RuneJsonObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.lang.reflect.Field;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 /**
  * Verifies {@link PipelineTestPackWriter} resolves its default JSON mapper through
- * {@link com.regnosys.testing.serialisation.DefaultModelSerialisation} rather than the previously
- * hard-coded legacy mapper — the same wiring {@link com.regnosys.testing.transform.TransformTestExtension}
- * got in Step T1.
+ * {@link com.regnosys.testing.serialisation.DefaultModelSerialisation}, as
+ * {@link com.regnosys.testing.transform.TransformTestExtension} does.
  * <p>
  * This module's own test classpath carries no {@code rune-config.yml}/{@code rosetta-config.yml}, so it
- * exercises (and guards) the backward-compatible leg: a model that does not opt in keeps today's legacy
- * behaviour, unchanged. The {@code RUNE_JSON} leg is covered directly against the resolver in
- * {@code DefaultModelSerialisationTest}, which controls the classloader; {@link PipelineTestPackWriter}
- * always resolves from {@code this.getClass().getClassLoader()}, so it is not independently overridable
- * from a test in the same module.
+ * guards the legacy leg: a model that does not opt in keeps the legacy mapper. The {@code RUNE_JSON} leg is
+ * covered against the resolver in {@code DefaultModelSerialisationTest}, which controls the classloader; a
+ * test here could cover it by overriding {@link PipelineTestPackWriter#defaultSerialisation()}.
  */
 class PipelineTestPackWriterDefaultSerialisationTest {
 
-    @Test
-    void defaultsToLegacyMapperWhenNoModelConfigIsOnTheClasspath() throws Exception {
-        PipelineTestPackWriter writer = new PipelineTestPackWriter(
-                Mockito.mock(PipelineTreeBuilder.class),
-                Mockito.mock(PipelineFunctionRunnerProvider.class),
-                Mockito.mock(PipelineModelBuilder.class),
-                Mockito.mock(FunctionNameHelper.class));
+    private final PipelineTestPackWriter writer = new PipelineTestPackWriter(
+            Mockito.mock(PipelineTreeBuilder.class),
+            Mockito.mock(PipelineFunctionRunnerProvider.class),
+            Mockito.mock(PipelineModelBuilder.class),
+            Mockito.mock(FunctionNameHelper.class));
 
-        ObjectMapper defaultJsonObjectMapper = getField(writer, "defaultJsonObjectMapper");
+    @Test
+    void defaultsToLegacyMapperWhenNoModelConfigIsOnTheClasspath() {
+        ObjectMapper defaultJsonObjectMapper = writer.defaultSerialisation().getObjectMapper();
 
         assertFalse(defaultJsonObjectMapper instanceof RuneJsonObjectMapper);
     }
 
-    private ObjectMapper getField(PipelineTestPackWriter target, String fieldName) throws Exception {
-        Field field = PipelineTestPackWriter.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        return (ObjectMapper) field.get(target);
+    @Test
+    void resolvesANewMapperForEachRun() {
+        // Each run configures the mapper from its own config (e.g. sortJsonPropertiesAlphabetically), so two runs
+        // of one writer must not share a mapper
+        assertNotSame(writer.defaultSerialisation().getObjectMapper(), writer.defaultSerialisation().getObjectMapper());
     }
 }
