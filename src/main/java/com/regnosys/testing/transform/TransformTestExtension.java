@@ -135,13 +135,13 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     }
 
     /**
-     * Sets the property order of the function's {@code JSON} projection output on the pipelines whose upstream
-     * pipeline runs {@code upstreamFunction}, matching a link the pipeline tree added with
+     * Sets the property order of the function's {@code JSON} output on the pipelines whose upstream pipeline runs
+     * {@code upstreamFunction}, matching a link the pipeline tree added with
      * {@code .add(upstreamFunction, transformType, function).withJsonOutputOrder(jsonOutputOrder)}. Pipelines without
-     * one use {@link JsonOutputOrder#NATURAL}.
+     * one use {@link JsonOutputOrder#NATURAL} for a {@code JSON} projection, else {@link #withJsonOutputOrder(JsonOutputOrder)}.
      * <p>
-     * {@link #beforeAll} fails if no pipeline of the function has that upstream function, or the function's output
-     * is not a {@code JSON} projection: as in the tree, only the projection writer is built per link.
+     * {@link #beforeAll} fails if no pipeline of the function has that upstream function, or its output is a
+     * projection in another format, or the model's default writer is rune-json, which keeps its own order.
      *
      * @throws IllegalArgumentException if the link already has a different order
      */
@@ -194,7 +194,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                 getPipelineModels(allPipelineModels, funcType.getName()) :
                 Collections.singletonList(getPipelineModel(allPipelineModels, funcType.getName(), modelId));
         Map<String, JsonOutputOrder> pipelineIdJsonOutputOrders = jsonOutputOrders(allPipelineModels, functionPipelineModels);
-        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(jsonOutputOrder);
+        Map<JsonOutputOrder, ObjectWriter> jsonObjectWriters = new EnumMap<>(JsonOutputOrder.class);
         functionPipelineModels.forEach(m -> {
             @SuppressWarnings("unchecked")
             Class<? extends RosettaModelObject> inputType = (Class<? extends RosettaModelObject>) toClass(classLoader, m.getTransform().getInputType());
@@ -205,7 +205,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                     m.getInputSerialisation(),
                     m.getOutputSerialisation(),
                     defaultJsonObjectMapper,
-                    jsonObjectWriter,
+                    jsonObjectWriters.computeIfAbsent(pipelineIdJsonOutputOrders.get(m.getId()), defaultSerialisation::createWriter),
                     pipelineIdJsonOutputOrders.get(m.getId()),
                     outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);
@@ -215,11 +215,11 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
 
     /**
      * The {@code JSON} output order of each of the function's pipelines, by pipeline id: for a projection, its link's
-     * order if one was given for its upstream function, else {@link JsonOutputOrder#NATURAL}; otherwise the
-     * extension's.
+     * order if one was given for its upstream function, else {@link JsonOutputOrder#NATURAL}; otherwise its link's
+     * order, else the extension's.
      *
      * @throws IllegalArgumentException if an order cannot apply: a link order names an upstream function no pipeline
-     *                                  has, or is given for output that is not a {@code JSON} projection, or the
+     *                                  has, or is given for output whose writer does not honour an order, or the
      *                                  extension's order was set for a projection
      */
     @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
@@ -234,9 +234,10 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
             String upstreamFunction = m.getUpstreamPipelineId() == null ? null : functionByPipelineId.get(m.getUpstreamPipelineId());
             JsonOutputOrder linkOrder = upstreamFunction == null ? null : linkJsonOutputOrders.get(upstreamFunction);
             if (linkOrder != null) {
-                if (outputFormat.orElse(null) != SerializationFormat.JSON) {
+                if (!defaultSerialisation.honoursJsonOutputOrder(funcType, m.getOutputSerialisation())) {
                     throw new IllegalArgumentException("JSON output order given for the link from " + upstreamFunction + " to "
-                            + funcType.getName() + ", but its output is not a JSON projection");
+                            + funcType.getName() + ", but its output is neither a JSON projection nor written by the legacy"
+                            + " default JSON writer");
                 }
                 unmatchedLinks.remove(upstreamFunction);
                 orders.put(m.getId(), linkOrder);

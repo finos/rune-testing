@@ -22,6 +22,8 @@ package com.regnosys.testing.serialisation;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectWriter;
+import com.regnosys.testing.pipeline.JsonOutputOrder;
+import com.rosetta.model.lib.transform.SerializationFormat;
 import org.finos.rune.mapper.RuneJsonObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -194,6 +197,33 @@ class DefaultModelSerialisationTest {
         // Alphabetising here would move regenerated expectations away from both, so the flag is ignored.
         assertFalse(sortsPropertiesAlphabetically(classLoader, true));
         assertFalse(sortsPropertiesAlphabetically(classLoader, false));
+    }
+
+    @Test
+    void legacyWritersInDifferentOrdersCanBeUsedTogether() throws IOException {
+        ClassLoader classLoader = configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """);
+        DefaultModelSerialisation resolved = DefaultModelSerialisation.resolve(classLoader);
+        ObjectWriter alphabetical = resolved.createWriter(JsonOutputOrder.ALPHABETICAL);
+        ObjectWriter natural = resolved.createWriter(JsonOutputOrder.NATURAL);
+
+        String sorted = alphabetical.writeValueAsString(new UnsortedBean());
+        String unsorted = natural.writeValueAsString(new UnsortedBean());
+
+        assertTrue(sorted.indexOf("\"alpha\"") < sorted.indexOf("\"zulu\""), sorted);
+        assertTrue(unsorted.indexOf("\"zulu\"") < unsorted.indexOf("\"alpha\""), unsorted);
+    }
+
+    @Test
+    void jsonOutputOrderIsHonouredByAJsonProjectionOrTheLegacyDefaultWriter() {
+        assertTrue(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.of(SerializationFormat.JSON), true));
+        assertTrue(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.empty(), false));
+        assertFalse(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.empty(), true));
+        assertFalse(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.of(SerializationFormat.RUNE_JSON), false));
+        assertFalse(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.of(SerializationFormat.XML), false));
     }
 
     /**

@@ -23,6 +23,7 @@ package com.regnosys.testing.pipeline;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.google.common.collect.ImmutableMap;
 import com.regnosys.rosetta.common.transform.FunctionNameHelper;
 import com.regnosys.rosetta.common.transform.PipelineModel;
@@ -276,15 +277,46 @@ public class PipelineTestPackWriterTest {
     }
 
     @Test
-    void writeTestPacksFailsWhenAJsonOutputOrderNamesALinkWithoutJsonProjectionOutput(@TempDir Path tempDir) {
+    void writeTestPacksFailsWhenAJsonOutputOrderNamesALinkWithAnotherProjectionFormat(@TempDir Path tempDir) {
+        // Mapping the output type to XML makes every function an XML projection
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
                 .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.XML))
                 .strictUniqueIds()
                 .withWritePath(tempDir);
 
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> pipelineTestPackWriter.writeTestPacks(chain));
-        assertTrue(e.getMessage().contains("not a JSON projection"), e.getMessage());
+        assertTrue(e.getMessage().contains("neither a JSON projection"), e.getMessage());
+    }
+
+    @Test
+    void writeTestPacksGivesEachLinkOnTheDefaultWriterItsOwnJsonOutputOrder(@TempDir Path tempDir) throws Exception {
+        Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
+        Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
+
+        List<String> sortByFunction = Collections.synchronizedList(new ArrayList<>());
+        PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                                                            jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator) -> {
+            sortByFunction.add(functionType.getSimpleName() + "=" + jsonObjectWriter.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
+            return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                    jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator);
+        };
+        PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
+
+        // No function has a projection format, so each is written by the default writer; Middle runs under two
+        // upstreams and only its link from Start is natural
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
+                .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+        writer.writeTestPacks(chain);
+
+        assertEquals(List.of("Middle=false", "Middle=true", "MiddleA=true", "Start=true"),
+                sortByFunction.stream().sorted().collect(Collectors.toList()));
     }
 
     @Test

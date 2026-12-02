@@ -104,14 +104,27 @@ class TransformTestExtensionJsonOutputOrderTest {
     }
 
     @Test
-    void linkOrderOnOutputThatIsNotAJsonProjectionFails() {
-        PipelineModel fromStart = pipeline("unannotated-from-start", Unannotated.class, "start");
-        TransformTestExtension<Unannotated> extension = extension(Unannotated.class)
+    void linkOrderOnAProjectionInAnotherFormatFails() {
+        PipelineModel fromStart = pipeline("xml-from-start", XmlProjection.class, "start");
+        TransformTestExtension<XmlProjection> extension = extension(XmlProjection.class)
                 .withJsonOutputOrder(Start.class, JsonOutputOrder.NATURAL);
 
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> extension.jsonOutputOrders(List.of(START, fromStart), List.of(fromStart)));
-        assertTrue(e.getMessage().contains("not a JSON projection"), e.getMessage());
+        assertTrue(e.getMessage().contains("neither a JSON projection"), e.getMessage());
+    }
+
+    @Test
+    void linkOrderOnTheDefaultWriterOverridesTheExtensionOrder() {
+        // The function runs under two upstreams on the legacy default writer, and only its link from Start is natural
+        PipelineModel fromStart = pipeline("unannotated-from-start", Unannotated.class, "start");
+        PipelineModel fromMiddleA = pipeline("unannotated-from-middle-a", Unannotated.class, "middle-a");
+        TransformTestExtension<Unannotated> extension = extension(Unannotated.class)
+                .withJsonOutputOrder(Start.class, JsonOutputOrder.NATURAL);
+
+        Map<String, JsonOutputOrder> orders = extension.jsonOutputOrders(List.of(START, MIDDLE_A, fromStart, fromMiddleA), List.of(fromStart, fromMiddleA));
+
+        assertEquals(Map.of("unannotated-from-start", JsonOutputOrder.NATURAL, "unannotated-from-middle-a", JsonOutputOrder.ALPHABETICAL), orders);
     }
 
     @Test

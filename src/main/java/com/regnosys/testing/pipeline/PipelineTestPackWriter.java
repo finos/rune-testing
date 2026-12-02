@@ -40,7 +40,6 @@ import com.regnosys.testing.reports.ObjectMapperGenerator;
 import com.regnosys.testing.serialisation.DefaultModelSerialisation;
 import com.regnosys.testing.validation.ValidationSummariser;
 import com.rosetta.model.lib.RosettaModelObject;
-import com.rosetta.model.lib.transform.SerializationFormat;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.w3c.dom.ls.LSResourceResolver;
@@ -130,7 +129,10 @@ public class PipelineTestPackWriter {
 
         LOGGER.debug("Starting test pack Generation");
         ObjectWriter configObjectWriter = ObjectMapperGenerator.createWriterMapper().writerWithDefaultPrettyPrinter();
-        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(config.getDefaultJsonOutputOrder());
+        Map<JsonOutputOrder, ObjectWriter> jsonObjectWriters = new EnumMap<>(JsonOutputOrder.class);
+        for (JsonOutputOrder jsonOutputOrder : JsonOutputOrder.values()) {
+            jsonObjectWriters.put(jsonOutputOrder, defaultSerialisation.createWriter(jsonOutputOrder));
+        }
 
         Path resourcesPath = config.getWritePath();
 
@@ -182,7 +184,7 @@ public class PipelineTestPackWriter {
                     if (!filteredTestPackToSamples.isEmpty()) {
                         // One pipeline model and function runner per node, shared by all its test packs and samples
                         PipelineModel pipeline = pipelineModelBuilder.build(pipelineNode, config);
-                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipelineNode, pipeline, config, jsonObjectWriter);
+                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipelineNode, pipeline, config, jsonObjectWriters);
                         for (String testPackId : filteredTestPackToSamples.keySet()) {
                             List<Path> inputSamplesForTestPack = filteredTestPackToSamples.get(testPackId);
                             runs.add(startTestPack(resourcesPath, inputPath, outputPath, testPackId, inputSamplesForTestPack, pipelineNode, pipeline, functionRunner, executor));
@@ -271,7 +273,7 @@ public class PipelineTestPackWriter {
      * Creates the function runner for a node: it reads each input sample, runs the node's function, post-processes and
      * validates the result, and serialises it.
      */
-    private PipelineFunctionRunner createFunctionRunner(PipelineNode pipelineNode, PipelineModel pipeline, PipelineTreeConfig config, ObjectWriter jsonObjectWriter) {
+    private PipelineFunctionRunner createFunctionRunner(PipelineNode pipelineNode, PipelineModel pipeline, PipelineTreeConfig config, Map<JsonOutputOrder, ObjectWriter> jsonObjectWriters) {
         PipelineModel.Transform transform = pipeline.getTransform();
         Class<? extends RosettaModelObject> inputType = toClass(transform.getInputType());
         Class<? extends RosettaModelObject> functionType = toClass(transform.getFunction());
@@ -287,14 +289,14 @@ public class PipelineTestPackWriter {
                 pipeline.getInputSerialisation(),
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
-                jsonObjectWriter,
+                jsonObjectWriters.get(config.getDefaultWriterJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction())),
                 config.getJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction()),
                 outputXsdValidator);
     }
 
     /**
-     * Fails if a link added with its own {@link JsonOutputOrder} is not in the tree, or its function does not write a
-     * {@code JSON} projection: only that writer is built per node, so the order would have no effect.
+     * Fails if a link added with its own {@link JsonOutputOrder} is not in the tree, or the writer of its output does
+     * not honour an order, so it would have no effect.
      */
     void checkJsonOutputOrdersApply(PipelineTree pipelineTree, PipelineTreeConfig config) {
         Set<PipelineTreeConfig.Edge> unchecked = new HashSet<>(config.getJsonOutputOrderLinks());
@@ -307,8 +309,9 @@ public class PipelineTestPackWriter {
                 continue;
             }
             PipelineModel pipeline = pipelineModelBuilder.build(node, config);
-            if (!writesJsonProjection(node.getFunction(), pipeline.getOutputSerialisation())) {
-                throw new IllegalArgumentException("JSON output order given for " + link + ", but its output is not a JSON projection");
+            if (!defaultSerialisation.honoursJsonOutputOrder(node.getFunction(), pipeline.getOutputSerialisation())) {
+                throw new IllegalArgumentException("JSON output order given for " + link + ", but its output is neither a JSON"
+                        + " projection nor written by the legacy default JSON writer");
             }
         }
         if (!unchecked.isEmpty()) {
@@ -319,14 +322,6 @@ public class PipelineTestPackWriter {
 
     private static Class<?> upstreamFunction(PipelineNode node) {
         return node.getUpstream() == null ? null : node.getUpstream().getFunction();
-    }
-
-    /** Whether {@code function}'s output is {@code JSON} named by its {@code @Projection} or the pipeline serialisation. */
-    @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
-    static boolean writesJsonProjection(Class<?> function, PipelineModel.Serialisation outputSerialisation) {
-        return TransformSerializationResolver.output(function, outputSerialisation)
-                .map(serialization -> serialization.getFormat() == SerializationFormat.JSON)
-                .orElse(false);
     }
 
     /**

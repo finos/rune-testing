@@ -21,6 +21,7 @@ package com.regnosys.testing.pipeline;
  */
 
 import com.regnosys.rosetta.common.transform.PipelineModel;
+import com.regnosys.testing.serialisation.DefaultModelSerialisation;
 import com.regnosys.rosetta.common.transform.TransformType;
 import com.rosetta.model.lib.functions.RosettaFunction;
 import com.rosetta.model.lib.transform.Projection;
@@ -45,26 +46,40 @@ class JsonOutputOrderTest {
     private static class UnannotatedFunction implements RosettaFunction {
     }
 
+    // This module's test classpath has no model config, so its default writer is the legacy one
+    private final DefaultModelSerialisation legacy = DefaultModelSerialisation.resolve(getClass().getClassLoader());
+
     @Test
-    void jsonProjectionAnnotationWritesJsonProjection() {
-        assertTrue(PipelineTestPackWriter.writesJsonProjection(JsonProjectionFunction.class, null));
+    void jsonProjectionAnnotationHonoursAnOrder() {
+        assertTrue(legacy.honoursJsonOutputOrder(JsonProjectionFunction.class, null));
     }
 
     @Test
-    void otherProjectionFormatDoesNotWriteJsonProjection() {
-        assertFalse(PipelineTestPackWriter.writesJsonProjection(XmlProjectionFunction.class, null));
+    void otherProjectionFormatDoesNotHonourAnOrder() {
+        assertFalse(legacy.honoursJsonOutputOrder(XmlProjectionFunction.class, null));
     }
 
     @Test
-    void functionOnTheDefaultWriterDoesNotWriteJsonProjection() {
-        assertFalse(PipelineTestPackWriter.writesJsonProjection(UnannotatedFunction.class, null));
+    void functionOnTheLegacyDefaultWriterHonoursAnOrder() {
+        assertTrue(legacy.honoursJsonOutputOrder(UnannotatedFunction.class, null));
     }
 
     @Test
     @SuppressWarnings("deprecation")
-    void jsonPipelineSerialisationWritesJsonProjection() {
-        PipelineModel.Serialisation json = new PipelineModel.Serialisation(PipelineModel.Serialisation.Format.JSON, null);
-        assertTrue(PipelineTestPackWriter.writesJsonProjection(UnannotatedFunction.class, json));
+    void xmlPipelineSerialisationDoesNotHonourAnOrder() {
+        PipelineModel.Serialisation xml = new PipelineModel.Serialisation(PipelineModel.Serialisation.Format.XML, null);
+        assertFalse(legacy.honoursJsonOutputOrder(UnannotatedFunction.class, xml));
+    }
+
+    @Test
+    void defaultWriterOrderIsTheLinksElseTheTrees() {
+        PipelineTreeConfig config = new PipelineTreeConfig()
+                .withDefaultJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .starting(TransformType.ENRICH, UnannotatedFunction.class)
+                .add(UnannotatedFunction.class, TransformType.ENRICH, XmlProjectionFunction.class).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL);
+
+        assertEquals(JsonOutputOrder.ALPHABETICAL, config.getDefaultWriterJsonOutputOrder(UnannotatedFunction.class, XmlProjectionFunction.class));
+        assertEquals(JsonOutputOrder.NATURAL, config.getDefaultWriterJsonOutputOrder(null, UnannotatedFunction.class));
     }
 
     @Test
