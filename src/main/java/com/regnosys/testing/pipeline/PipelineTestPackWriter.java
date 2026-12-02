@@ -286,7 +286,6 @@ public class PipelineTestPackWriter {
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
                 jsonObjectWriter,
-                config.isSortJsonPropertiesAlphabetically(),
                 outputXsdValidator);
     }
 
