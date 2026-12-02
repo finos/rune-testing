@@ -68,15 +68,6 @@ class TransformTestExtensionJsonOutputOrderTest {
     }
 
     @Test
-    void orderAppliesToAJsonProjection() {
-        PipelineModel json = pipeline("json-from-start", JsonProjection.class, "start");
-        TransformTestExtension<JsonProjection> extension = extension(JsonProjection.class)
-                .withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL);
-
-        assertEquals(Map.of("json-from-start", JsonOutputOrder.ALPHABETICAL), extension.resolveJsonOutputOrders(List.of(json)));
-    }
-
-    @Test
     void orderAppliesToTheDefaultWriter() {
         PipelineModel unannotated = pipeline("unannotated-from-start", Unannotated.class, "start");
         TransformTestExtension<Unannotated> extension = extension(Unannotated.class)
@@ -115,6 +106,20 @@ class TransformTestExtensionJsonOutputOrderTest {
                 .withSortJsonPropertiesAlphabetically(false);
 
         assertDoesNotThrow(() -> extension.resolveJsonOutputOrders(List.of(xml)));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void deprecatedSortSettingAfterAnOrderReachesOnlyTheDefaultWriter() {
+        PipelineModel unannotated = pipeline("unannotated-from-start", Unannotated.class, "start");
+        PipelineModel json = pipeline("json-from-start", JsonProjection.class, "start");
+
+        assertEquals(Map.of("unannotated-from-start", JsonOutputOrder.ALPHABETICAL),
+                extension(Unannotated.class).withJsonOutputOrder(JsonOutputOrder.NATURAL).withSortJsonPropertiesAlphabetically(true)
+                        .resolveJsonOutputOrders(List.of(unannotated)));
+        assertEquals(Map.of("json-from-start", JsonOutputOrder.NATURAL),
+                extension(JsonProjection.class).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL).withSortJsonPropertiesAlphabetically(true)
+                        .resolveJsonOutputOrders(List.of(json)));
     }
 
     @Test

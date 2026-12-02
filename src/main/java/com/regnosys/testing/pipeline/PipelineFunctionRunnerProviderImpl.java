@@ -84,11 +84,10 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
                                          ObjectWriter defaultJsonObjectWriter,
                                          JsonOutputOrder jsonOutputOrder,
                                          Validator outputXsdValidator) {
+        Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
         // Each side resolves from the function's @Ingest/@Projection annotation (the model's source of
         // truth), falling back to the deprecated pipeline serialisation for models generated before
-        // transform annotations existed, and finally to the default JSON mapper/writer. Construction —
-        // including the CSV_LABELLED @RuneLabelProvider resolution — happens in the mapper factory.
-        Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
+        // transform annotations existed, and finally to the default JSON mapper/writer.
         ObjectMapper inputObjectMapper = TransformSerializationResolver.input(functionType, inputSerialisation)
                 .map(serialization -> mapperFactory.create(serialization, functionType))
                 .orElse(defaultJsonObjectMapper);

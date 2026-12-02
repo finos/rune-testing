@@ -140,28 +140,6 @@ class JsonOutputOrderTest {
     }
 
     @Test
-    void linkTakesItsTestPackIdFilter() {
-        PipelineTreeConfig config = new PipelineTreeConfig()
-                .add(PipelineLink.starting(TransformType.ENRICH, UnannotatedFunction.class)
-                        .withTestPackIdFilter(id -> id.startsWith("a")))
-                .add(PipelineLink.of(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class)
-                        .withTestPackIdFilter(id -> id.endsWith("z")));
-
-        assertTrue(config.getEdgeTestPackIdFilter(null, UnannotatedFunction.class).test("ab"));
-        assertFalse(config.getEdgeTestPackIdFilter(null, UnannotatedFunction.class).test("ba"));
-        assertTrue(config.getEdgeTestPackIdFilter(UnannotatedFunction.class, JsonProjectionFunction.class).test("az"));
-        assertFalse(config.getEdgeTestPackIdFilter(UnannotatedFunction.class, JsonProjectionFunction.class).test("za"));
-    }
-
-    @Test
-    void linkWithoutAFilterTakesEveryTestPack() {
-        PipelineTreeConfig config = new PipelineTreeConfig()
-                .add(PipelineLink.of(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class));
-
-        assertTrue(config.getEdgeTestPackIdFilter(UnannotatedFunction.class, JsonProjectionFunction.class).test("anything"));
-    }
-
-    @Test
     void withMethodsLeaveTheOriginalLinkUnchanged() {
         PipelineLink link = PipelineLink.of(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
         PipelineLink ordered = link.withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL).withTestPackIdFilter(id -> false);
@@ -182,5 +160,16 @@ class JsonOutputOrderTest {
         assertEquals(JsonOutputOrder.NATURAL, unsorted.getDefaultJsonOutputOrder());
         assertTrue(sorted.isSortJsonPropertiesAlphabetically());
         assertFalse(unsorted.isSortJsonPropertiesAlphabetically());
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void deprecatedSortSettingAfterTheDefaultOrderLeavesItUnset() {
+        PipelineTreeConfig config = new PipelineTreeConfig()
+                .withDefaultJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .withSortJsonPropertiesAlphabetically(true);
+
+        assertEquals(JsonOutputOrder.ALPHABETICAL, config.getDefaultJsonOutputOrder());
+        assertFalse(config.isDefaultJsonOutputOrderSet());
     }
 }

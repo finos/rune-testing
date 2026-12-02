@@ -20,7 +20,6 @@ package com.regnosys.testing.serialisation;
  * ===============
  */
 
-import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
@@ -47,10 +46,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -100,6 +101,7 @@ public final class DefaultModelSerialisation {
 
     private final ObjectMapper objectMapper;
     private final boolean runeJson;
+    private final Map<JsonOutputOrder, ObjectWriter> legacyWriters = new ConcurrentHashMap<>();
 
     private DefaultModelSerialisation(ObjectMapper objectMapper, boolean runeJson) {
         this.objectMapper = objectMapper;
@@ -113,9 +115,9 @@ public final class DefaultModelSerialisation {
 
     /**
      * A pretty-printing {@link ObjectWriter} for this model's default {@code JSON} output, in {@code jsonOutputOrder}.
-     * On the legacy path each call writes through its own copy of {@link #getObjectMapper()}, so writers in different
-     * orders can be used together: a mapper caches each type's property order, so writers sharing one would all write
-     * the order cached first.
+     * On the legacy path each order writes through its own copy of {@link #getObjectMapper()}, built on first use and
+     * reused, so writers in different orders can be used together: a mapper caches each type's property order, so
+     * writers sharing one would all write the order cached first.
      * <p>
      * {@code jsonOutputOrder} is honoured on the legacy path only. Rune-json defines its
      * own canonical field order — {@code RuneJsonAnnotationIntrospector} pins the meta properties
@@ -131,7 +133,7 @@ public final class DefaultModelSerialisation {
         if (runeJson) {
             return objectMapper.writerWithDefaultPrettyPrinter();
         }
-        return jsonOutputOrder.applyTo(objectMapper.copy()).writerWithDefaultPrettyPrinter();
+        return legacyWriters.computeIfAbsent(jsonOutputOrder, order -> order.applyTo(objectMapper.copy()).writerWithDefaultPrettyPrinter());
     }
 
     /**
@@ -151,19 +153,14 @@ public final class DefaultModelSerialisation {
     }
 
     /**
-     * A pretty-printing {@link ObjectWriter} over {@link #getObjectMapper()}, which this sorts or unsorts in place
-     * on the legacy path.
+     * The writer {@link #createWriter(JsonOutputOrder)} gives for {@link JsonOutputOrder#ALPHABETICAL} when
+     * {@code sortJsonPropertiesAlphabetically}, else for {@link JsonOutputOrder#NATURAL}.
      *
      * @deprecated Use {@link #createWriter(JsonOutputOrder)}.
      */
     @Deprecated
     public ObjectWriter createWriter(boolean sortJsonPropertiesAlphabetically) {
-        if (!runeJson) {
-            (sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL).applyTo(objectMapper);
-            objectMapper.setConfig(objectMapper.getDeserializationConfig()
-                    .with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, sortJsonPropertiesAlphabetically));
-        }
-        return objectMapper.writerWithDefaultPrettyPrinter();
+        return createWriter(sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL);
     }
 
     /**

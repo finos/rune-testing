@@ -111,8 +111,8 @@ class PipelineTreeBuilderTest {
     void createPipelineTreeAppliesTestPackFilterPerUpstreamFunction() {
         PipelineTreeConfig config = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.middleAClass())
-                .add(PipelineLink.starting(TransformType.ENRICH, helper.middleBClass()).withTestPackIdFilter(equalsTo("tp-pre")))
-                .add(PipelineLink.of(helper.middleAClass(), TransformType.REPORT, helper.endClass()).withTestPackIdFilter(equalsTo("tp-1")))
+                .starting(TransformType.ENRICH, helper.middleBClass(), equalsTo("tp-pre"))
+                .add(helper.middleAClass(), TransformType.REPORT, helper.endClass(), equalsTo("tp-1"))
                 .add(helper.middleBClass(), TransformType.REPORT, helper.endClass());
 
         Map<String, PipelineNode> nodes = nodesById(config);

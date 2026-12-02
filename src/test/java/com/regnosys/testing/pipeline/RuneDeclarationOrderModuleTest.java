@@ -20,6 +20,7 @@ package com.regnosys.testing.pipeline;
  * ===============
  */
 
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
@@ -93,6 +94,17 @@ class RuneDeclarationOrderModuleTest {
 
         assertEquals(RosettaObjectMapper.getNewRosettaObjectMapper().writeValueAsString(meta),
                 JsonOutputOrder.NATURAL.applyTo(RosettaObjectMapper.getNewRosettaObjectMapper()).writeValueAsString(meta));
+    }
+
+    @Test
+    void naturalKeepsAnExplicitPropertyOrder() throws Exception {
+        ObjectMapper mapper = RosettaObjectMapper.getNewRosettaObjectMapper().addMixIn(childClass, ExplicitOrder.class);
+
+        assertEquals(List.of("AARDVARK", "BETA", "MID", "ZETA", "ALPHA"), fieldNames(write(JsonOutputOrder.NATURAL.applyTo(mapper))));
+    }
+
+    @JsonPropertyOrder({"AARDVARK", "BETA", "MID", "ZETA", "ALPHA"})
+    private interface ExplicitOrder {
     }
 
     @Test

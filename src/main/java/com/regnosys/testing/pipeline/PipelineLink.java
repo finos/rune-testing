@@ -76,9 +76,11 @@ public final class PipelineLink {
     }
 
     /**
-     * Sets the property order of the link's {@code JSON} output, whatever its transform type; {@link JsonOutputOrder}
-     * gives the order unless set. Writing the test packs fails if the link's output is a projection in another format,
-     * or the model's default writer is rune-json, which keeps its own order.
+     * Sets the property order of the link's {@code JSON} output, whatever its transform type. Unless set, a {@code JSON}
+     * projection is {@link JsonOutputOrder#NATURAL} and other output takes the tree's
+     * {@link PipelineTreeConfig#withDefaultJsonOutputOrder(JsonOutputOrder) default}. Writing the test packs fails if
+     * the link's output is a projection in another format, or the model's default writer is rune-json, which keeps its
+     * own order.
      */
     public PipelineLink withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
         return new PipelineLink(upstreamFunction, transformType, function, testPackIdFilter, Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder"));

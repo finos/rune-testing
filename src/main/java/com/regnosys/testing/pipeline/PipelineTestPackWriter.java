@@ -129,7 +129,6 @@ public class PipelineTestPackWriter {
 
         LOGGER.debug("Starting test pack Generation");
         ObjectWriter configObjectWriter = ObjectMapperGenerator.createWriterMapper().writerWithDefaultPrettyPrinter();
-        Map<JsonOutputOrder, ObjectWriter> jsonObjectWriters = new EnumMap<>(JsonOutputOrder.class);
 
         Path resourcesPath = config.getWritePath();
 
@@ -181,7 +180,7 @@ public class PipelineTestPackWriter {
                     if (!filteredTestPackToSamples.isEmpty()) {
                         // One pipeline model and function runner per node, shared by all its test packs and samples
                         PipelineModel pipeline = pipelineModelBuilder.build(pipelineNode, config);
-                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipelineNode, pipeline, config, jsonObjectWriters);
+                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipelineNode, pipeline, config);
                         for (String testPackId : filteredTestPackToSamples.keySet()) {
                             List<Path> inputSamplesForTestPack = filteredTestPackToSamples.get(testPackId);
                             runs.add(startTestPack(resourcesPath, inputPath, outputPath, testPackId, inputSamplesForTestPack, pipelineNode, pipeline, functionRunner, executor));
@@ -270,7 +269,7 @@ public class PipelineTestPackWriter {
      * Creates the function runner for a node: it reads each input sample, runs the node's function, post-processes and
      * validates the result, and serialises it.
      */
-    private PipelineFunctionRunner createFunctionRunner(PipelineNode pipelineNode, PipelineModel pipeline, PipelineTreeConfig config, Map<JsonOutputOrder, ObjectWriter> jsonObjectWriters) {
+    private PipelineFunctionRunner createFunctionRunner(PipelineNode pipelineNode, PipelineModel pipeline, PipelineTreeConfig config) {
         PipelineModel.Transform transform = pipeline.getTransform();
         Class<? extends RosettaModelObject> inputType = toClass(transform.getInputType());
         Class<? extends RosettaModelObject> functionType = toClass(transform.getFunction());
@@ -287,7 +286,7 @@ public class PipelineTestPackWriter {
                 pipeline.getInputSerialisation(),
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
-                jsonObjectWriters.computeIfAbsent(linkOrder.orElse(config.getDefaultJsonOutputOrder()), defaultSerialisation::createWriter),
+                defaultSerialisation.createWriter(linkOrder.orElse(config.getDefaultJsonOutputOrder())),
                 linkOrder.orElse(JsonOutputOrder.NATURAL),
                 outputXsdValidator);
     }

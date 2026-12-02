@@ -305,6 +305,7 @@ public class PipelineTreeConfig {
     @Deprecated
     public PipelineTreeConfig withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
         this.defaultJsonOutputOrder = sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
+        this.defaultJsonOutputOrderSet = false;
         return this;
     }
 

@@ -40,6 +40,10 @@ class PipelineFunctionRunnerProviderDeprecatedCreateTest {
     private static class JsonProjectionFunction implements RosettaFunction {
     }
 
+    @Projection(format = SerializationFormat.XML)
+    private static class XmlProjectionFunction implements RosettaFunction {
+    }
+
     private final PipelineFunctionRunner runner = inputPath -> null;
     private final List<JsonOutputOrder> orders = new ArrayList<>();
     private final PipelineFunctionRunnerProvider recordingProvider = new OrderedPipelineFunctionRunnerProvider(
@@ -76,6 +80,11 @@ class PipelineFunctionRunnerProviderDeprecatedCreateTest {
     @Test
     void providerOfTheReleasedSignatureServesDefaultWriterOutputInAnyOrder() {
         assertSame(runner, releasedProvider.create(null, null, Object.class, null, null, null, null, JsonOutputOrder.ALPHABETICAL, null));
+    }
+
+    @Test
+    void providerOfTheReleasedSignatureServesAProjectionInAnotherFormatInAnyOrder() {
+        assertSame(runner, releasedProvider.create(null, null, XmlProjectionFunction.class, null, null, null, null, JsonOutputOrder.ALPHABETICAL, null));
     }
 
     @Test

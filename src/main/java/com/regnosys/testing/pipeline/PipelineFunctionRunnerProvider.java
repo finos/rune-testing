@@ -62,6 +62,10 @@ public interface PipelineFunctionRunnerProvider {
      * @param jsonOutputOrder the property order of the {@code JSON} output writer the provider builds from the
      *                        function's {@code @Projection} or {@code outputSerialisation}; writers for other formats
      *                        keep their own order
+     * <p>
+     * A provider that implements only the signature without an order builds its own {@code JSON} projection writer,
+     * so for {@link JsonOutputOrder#NATURAL} its output is in that writer's order, which need not be declaration order.
+     *
      * @throws UnsupportedOperationException if this provider implements only the signature without an order and the
      *                                       output is a {@code JSON} projection asked for in another order than
      *                                       {@link JsonOutputOrder#NATURAL}

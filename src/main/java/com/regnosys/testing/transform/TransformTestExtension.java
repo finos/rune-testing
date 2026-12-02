@@ -120,8 +120,9 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
 
     /**
      * Sets the property order of the {@code JSON} output under test, whether a {@code JSON} projection or the model's
-     * default writer writes it. Set it to the order of the link under test in the pipeline tree; unless set, it is
-     * the order {@link JsonOutputOrder} gives a link without its own.
+     * default writer writes it. Unless set, a {@code JSON} projection is {@link JsonOutputOrder#NATURAL} and other output
+     * {@link JsonOutputOrder#ALPHABETICAL}, whatever the tree's default: set it to the order the tree writes the link
+     * under test in where that differs.
      * <p>
      * {@link #beforeAll} fails if the output is a projection in another format, or the model's default writer is
      * rune-json, which keeps its own order.
@@ -136,6 +137,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     @Deprecated
     public TransformTestExtension<T> withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
         jsonOutputOrder = sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
+        jsonOutputOrderSet = false;
         return this;
     }
 
@@ -167,7 +169,6 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                 getPipelineModels(allPipelineModels, funcType.getName()) :
                 Collections.singletonList(getPipelineModel(allPipelineModels, funcType.getName(), modelId));
         Map<String, JsonOutputOrder> pipelineIdJsonOutputOrders = resolveJsonOutputOrders(functionPipelineModels);
-        Map<JsonOutputOrder, ObjectWriter> jsonObjectWriters = new EnumMap<>(JsonOutputOrder.class);
         functionPipelineModels.forEach(m -> {
             JsonOutputOrder pipelineJsonOutputOrder = pipelineIdJsonOutputOrders.get(m.getId());
             @SuppressWarnings("unchecked")
@@ -179,7 +180,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                     m.getInputSerialisation(),
                     m.getOutputSerialisation(),
                     defaultJsonObjectMapper,
-                    jsonObjectWriters.computeIfAbsent(pipelineJsonOutputOrder, defaultSerialisation::createWriter),
+                    defaultSerialisation.createWriter(pipelineJsonOutputOrder),
                     pipelineJsonOutputOrder,
                     outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);

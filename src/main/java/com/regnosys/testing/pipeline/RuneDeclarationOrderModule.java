@@ -46,9 +46,10 @@ import java.util.Map;
  * as its generated {@code process} method visits them. Without it, Jackson orders a property whose generated field
  * name differs from it ({@code iDN} for {@code IDN}) by Java reflection on the getters, which changes between runs.
  * <p>
- * It leaves as they are mappers that sort properties alphabetically, classes that are not Rune types, and Rune types
- * whose {@code process} does not visit every property under its JSON name, such as the hand-written
- * {@code MetaFields}.
+ * It leaves as they are mappers that sort properties alphabetically, classes with an explicit property order, classes
+ * that are not Rune types, and Rune types whose {@code process} does not visit every property under its JSON name,
+ * such as the hand-written {@code MetaFields}. It reads the order as rune-common's {@code RosettaCsvMapper} does for
+ * CSV columns.
  */
 final class RuneDeclarationOrderModule extends SimpleModule {
 
@@ -57,7 +58,8 @@ final class RuneDeclarationOrderModule extends SimpleModule {
         setSerializerModifier(new BeanSerializerModifier() {
             @Override
             public List<BeanPropertyWriter> orderProperties(SerializationConfig config, BeanDescription beanDesc, List<BeanPropertyWriter> beanProperties) {
-                if (config.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)) {
+                if (config.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                        || config.getAnnotationIntrospector().findSerializationPropertyOrder(beanDesc.getClassInfo()) != null) {
                     return beanProperties;
                 }
                 Map<String, Integer> positions = new HashMap<>();

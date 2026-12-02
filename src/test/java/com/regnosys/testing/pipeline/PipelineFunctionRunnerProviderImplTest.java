@@ -22,14 +22,22 @@ package com.regnosys.testing.pipeline;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
 import com.regnosys.rosetta.common.transform.PipelineModel;
+import com.regnosys.rosetta.common.transform.TransformType;
+import com.rosetta.model.lib.RosettaModelObject;
 import com.rosetta.model.lib.functions.RosettaFunction;
 import com.rosetta.model.lib.transform.Projection;
 import com.rosetta.model.lib.transform.SerializationFormat;
 import org.junit.jupiter.api.Test;
 
+import javax.xml.validation.Validator;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -83,6 +91,25 @@ class PipelineFunctionRunnerProviderImplTest {
         ObjectWriter writer = provider.createOutputWriter(JsonProjectionFunction.class, null, defaultWriter, JsonOutputOrder.NATURAL);
 
         assertFalse(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
+    }
+
+    @Test
+    void signatureWithoutAnOrderUsesNatural() {
+        List<JsonOutputOrder> orders = new ArrayList<>();
+        PipelineFunctionRunnerProviderImpl recording = new PipelineFunctionRunnerProviderImpl() {
+            @Override
+            public PipelineFunctionRunner create(TransformType transformType, Class<? extends RosettaModelObject> inputType, Class<?> functionType,
+                                                 PipelineModel.Serialisation inputSerialisation, PipelineModel.Serialisation outputSerialisation,
+                                                 ObjectMapper defaultJsonObjectMapper, ObjectWriter defaultJsonObjectWriter,
+                                                 JsonOutputOrder jsonOutputOrder, Validator outputXsdValidator) {
+                orders.add(jsonOutputOrder);
+                return null;
+            }
+        };
+
+        recording.create(null, null, JsonProjectionFunction.class, null, null, null, defaultWriter, null);
+
+        assertEquals(List.of(JsonOutputOrder.NATURAL), orders);
     }
 
     @Test
