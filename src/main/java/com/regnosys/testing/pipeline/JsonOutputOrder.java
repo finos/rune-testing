@@ -22,7 +22,7 @@ package com.regnosys.testing.pipeline;
 
 /**
  * The property order of a {@code JSON} projection's output, set per link with
- * {@link PipelineTreeConfig#add(Class, com.regnosys.rosetta.common.transform.TransformType, Class, JsonOutputOrder)}.
+ * {@link PipelineTreeConfig#withJsonOutputOrder(JsonOutputOrder)}.
  */
 public enum JsonOutputOrder {
     /** Properties sorted alphabetically. */

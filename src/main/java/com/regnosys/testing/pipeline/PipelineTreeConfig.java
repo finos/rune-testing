@@ -51,6 +51,8 @@ public class PipelineTreeConfig {
     private final Multimap<Class<? extends RosettaFunction>, TransformFunction> conf = ArrayListMultimap.create();
     private final Map<Edge, Predicate<String>> edgeTestPackIdFilters = new HashMap<>();
     private final Map<Edge, JsonOutputOrder> edgeJsonOutputOrders = new HashMap<>();
+    // The link the latest starting or add call made, which link-level settings such as withJsonOutputOrder apply to
+    private Edge lastAddedLink;
 
     private ImmutableMap<Class<?>, String> xmlConfigMap;
     private ImmutableMap<Class<?>, String> xmlSchemaMap;
@@ -103,7 +105,8 @@ public class PipelineTreeConfig {
      */
     public PipelineTreeConfig starting(TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         starting.add(new TransformFunction(function, transformType));
-        addEdgeTestPackIdFilter(new Edge(null, function), testPackIdFilter);
+        lastAddedLink = new Edge(null, function);
+        addEdgeTestPackIdFilter(lastAddedLink, testPackIdFilter);
         return this;
     }
 
@@ -130,24 +133,32 @@ public class PipelineTreeConfig {
      */
     public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         conf.put(upstreamFunction, new TransformFunction(function, transformType));
-        addEdgeTestPackIdFilter(new Edge(upstreamFunction, function), testPackIdFilter);
+        lastAddedLink = new Edge(upstreamFunction, function);
+        addEdgeTestPackIdFilter(lastAddedLink, testPackIdFilter);
         return this;
     }
 
     /**
-     * Adds a downstream function whose {@code JSON} projection output, when fed by the given upstream function, has the
-     * given property order instead of the tree's {@link #withSortJsonPropertiesAlphabetically(boolean)} setting.
-     * Writing the test packs fails if the link is not in the tree or the function does not write a {@code JSON}
-     * projection, and adding the same link with a different order fails here.
+     * Sets the property order of the {@code JSON} projection output of the link added by the preceding
+     * {@code starting} or {@code add} call, instead of the tree's {@link #withSortJsonPropertiesAlphabetically(boolean)}
+     * setting:
+     * <pre>{@code .add(upstream, TransformType.PROJECTION, projection).withJsonOutputOrder(JsonOutputOrder.NATURAL)}</pre>
+     * Writing the test packs fails if the link is not in the tree or its function does not write a {@code JSON}
+     * projection.
+     *
+     * @throws IllegalStateException if no link has been added yet
+     * @throws IllegalArgumentException if the link already has a different order
      */
-    public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, JsonOutputOrder jsonOutputOrder) {
+    public PipelineTreeConfig withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
         Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
-        Edge edge = new Edge(upstreamFunction, function);
-        JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(edge, jsonOutputOrder);
-        if (existing != null && existing != jsonOutputOrder) {
-            throw new IllegalArgumentException("Link " + edge + " added with JSON output order " + existing + " and " + jsonOutputOrder);
+        if (lastAddedLink == null) {
+            throw new IllegalStateException("withJsonOutputOrder sets the order of the link added by the preceding starting or add call, and none has been added");
         }
-        return add(upstreamFunction, transformType, function);
+        JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(lastAddedLink, jsonOutputOrder);
+        if (existing != null && existing != jsonOutputOrder) {
+            throw new IllegalArgumentException("Link " + lastAddedLink + " given JSON output order " + existing + " and " + jsonOutputOrder);
+        }
+        return this;
     }
 
     /** Whether the {@code JSON} output of the link from {@code upstreamFunction} (null for a starting function) to {@code function} is sorted. */
