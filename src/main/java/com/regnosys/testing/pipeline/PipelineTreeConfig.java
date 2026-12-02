@@ -52,8 +52,6 @@ public class PipelineTreeConfig {
     private final Multimap<Class<? extends RosettaFunction>, TransformFunction> conf = ArrayListMultimap.create();
     private final Map<Edge, Predicate<String>> edgeTestPackIdFilters = new HashMap<>();
     private final Map<Edge, JsonOutputOrder> edgeJsonOutputOrders = new HashMap<>();
-    // The link the latest starting or add call made, which link-level settings such as withJsonOutputOrder apply to
-    private Edge lastAddedLink;
 
     private ImmutableMap<Class<?>, String> xmlConfigMap;
     private ImmutableMap<Class<?>, String> xmlSchemaMap;
@@ -109,8 +107,7 @@ public class PipelineTreeConfig {
      */
     public PipelineTreeConfig starting(TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         starting.add(new TransformFunction(function, transformType));
-        lastAddedLink = new Edge(null, function);
-        addEdgeTestPackIdFilter(lastAddedLink, testPackIdFilter);
+        addEdgeTestPackIdFilter(new Edge(null, function), testPackIdFilter);
         return this;
     }
 
@@ -137,32 +134,31 @@ public class PipelineTreeConfig {
      */
     public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         conf.put(upstreamFunction, new TransformFunction(function, transformType));
-        lastAddedLink = new Edge(upstreamFunction, function);
-        addEdgeTestPackIdFilter(lastAddedLink, testPackIdFilter);
+        addEdgeTestPackIdFilter(new Edge(upstreamFunction, function), testPackIdFilter);
         return this;
     }
 
     /**
-     * Sets the property order of the {@code JSON} output of the link added by the preceding {@code starting} or
-     * {@code add} call, whatever its transform type:
-     * <pre>{@code .add(upstream, TransformType.PROJECTION, projection).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)}</pre>
-     * Unless set, a {@code JSON} projection is {@link JsonOutputOrder#NATURAL}, and output the model's default writer
-     * writes is the tree's {@link #withDefaultJsonOutputOrder(JsonOutputOrder)}. Writing the test packs fails if the
-     * link is not in the tree, or its output is a projection in another format, or the model's default writer is
-     * rune-json, which keeps its own order.
+     * Adds a link with its settings: a starting function for {@link PipelineLink#starting}, else a function reading
+     * its upstream function's output, as {@code starting} and {@code add} do.
      *
-     * @throws IllegalStateException if no link has been added yet
-     * @throws IllegalArgumentException if the link already has a different order
+     * @throws IllegalArgumentException if the link was already added with a different {@link JsonOutputOrder}
      */
-    public PipelineTreeConfig withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
-        Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
-        if (lastAddedLink == null) {
-            throw new IllegalStateException("withJsonOutputOrder sets the order of the link added by the preceding starting or add call, and none has been added");
+    public PipelineTreeConfig add(PipelineLink link) {
+        Objects.requireNonNull(link, "link");
+        Predicate<String> testPackIdFilter = link.getTestPackIdFilter().orElse(ALL_TEST_PACKS);
+        if (link.getUpstreamFunction() == null) {
+            starting(link.getTransformType(), link.getFunction(), testPackIdFilter);
+        } else {
+            add(link.getUpstreamFunction(), link.getTransformType(), link.getFunction(), testPackIdFilter);
         }
-        JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(lastAddedLink, jsonOutputOrder);
-        if (existing != null && existing != jsonOutputOrder) {
-            throw new IllegalArgumentException("Link " + lastAddedLink + " given JSON output order " + existing + " and " + jsonOutputOrder);
-        }
+        Edge edge = new Edge(link.getUpstreamFunction(), link.getFunction());
+        link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> {
+            JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(edge, jsonOutputOrder);
+            if (existing != null && existing != jsonOutputOrder) {
+                throw new IllegalArgumentException("Link " + edge + " given JSON output order " + existing + " and " + jsonOutputOrder);
+            }
+        });
         return this;
     }
 
@@ -291,7 +287,7 @@ public class PipelineTreeConfig {
     /**
      * Sets the property order of the {@code JSON} output the model's default writer writes, for functions with no
      * {@code @Projection} format, {@link JsonOutputOrder#ALPHABETICAL} unless set, except on links given their own with
-     * {@link #withJsonOutputOrder(JsonOutputOrder)}. It does not reach a {@code JSON} projection. Writing the test
+     * {@link PipelineLink#withJsonOutputOrder(JsonOutputOrder)}. It does not reach a {@code JSON} projection. Writing the test
      * packs fails if the model's default writer is rune-json, which keeps its own order.
      */
     public PipelineTreeConfig withDefaultJsonOutputOrder(JsonOutputOrder defaultJsonOutputOrder) {

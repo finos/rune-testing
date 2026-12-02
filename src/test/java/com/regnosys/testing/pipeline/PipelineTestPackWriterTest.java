@@ -248,7 +248,7 @@ public class PipelineTestPackWriterTest {
         // reach projections. Mapping the output type to JSON makes every function a JSON projection.
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
+                .add(PipelineLink.of(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL))
                 .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
                 .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
                 .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.JSON))
@@ -266,7 +266,7 @@ public class PipelineTestPackWriterTest {
         // Middle is never added, so its link to End never becomes a node
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.middleClass(), TransformType.ENRICH, helper.endClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .add(PipelineLink.of(helper.middleClass(), TransformType.ENRICH, helper.endClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL))
                 .strictUniqueIds()
                 .withWritePath(tempDir);
 
@@ -280,7 +280,7 @@ public class PipelineTestPackWriterTest {
         // Mapping the output type to XML makes every function an XML projection
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .add(PipelineLink.of(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL))
                 .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.XML))
                 .strictUniqueIds()
                 .withWritePath(tempDir);
@@ -307,7 +307,7 @@ public class PipelineTestPackWriterTest {
         // upstreams and only its link from Start is natural
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .add(PipelineLink.of(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL))
                 .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
                 .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
                 .strictUniqueIds()

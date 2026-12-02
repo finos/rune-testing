@@ -138,7 +138,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     /**
      * Sets the property order of the function's {@code JSON} output on the pipelines whose upstream pipeline runs
      * {@code upstreamFunction}, matching a link the pipeline tree added with
-     * {@code .add(upstreamFunction, transformType, function).withJsonOutputOrder(jsonOutputOrder)}. Pipelines without
+     * {@code .add(PipelineLink.of(upstreamFunction, transformType, function).withJsonOutputOrder(jsonOutputOrder))}. Pipelines without
      * one use {@link JsonOutputOrder#NATURAL} for a {@code JSON} projection, else {@link #withJsonOutputOrder(JsonOutputOrder)}.
      * <p>
      * {@link #beforeAll} fails if no pipeline of the function has that upstream function, or its output is a
@@ -153,7 +153,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     /**
      * Sets the property order of the function's {@code JSON} output on the pipelines with no upstream pipeline,
      * matching a starting link the pipeline tree added with
-     * {@code .starting(transformType, function).withJsonOutputOrder(jsonOutputOrder)}. {@link #beforeAll} fails as for
+     * {@code .add(PipelineLink.starting(transformType, function).withJsonOutputOrder(jsonOutputOrder))}. {@link #beforeAll} fails as for
      * {@link #withJsonOutputOrder(Class, JsonOutputOrder)}.
      *
      * @throws IllegalArgumentException if the starting link already has a different order

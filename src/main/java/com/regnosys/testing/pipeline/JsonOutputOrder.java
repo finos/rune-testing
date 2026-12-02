@@ -27,7 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * The property order of a function's {@code JSON} output. Output the model's default writer writes is
  * {@link #ALPHABETICAL} unless set with {@link PipelineTreeConfig#withDefaultJsonOutputOrder(JsonOutputOrder)} or
  * {@code TransformTestExtension.withJsonOutputOrder(JsonOutputOrder)}; a {@code JSON} projection is {@link #NATURAL}
- * unless its link sets one with {@link PipelineTreeConfig#withJsonOutputOrder(JsonOutputOrder)} or
+ * unless its link sets one with {@link PipelineLink#withJsonOutputOrder(JsonOutputOrder)} or
  * {@code TransformTestExtension.withJsonOutputOrder(Class, JsonOutputOrder)}.
  */
 public enum JsonOutputOrder {
