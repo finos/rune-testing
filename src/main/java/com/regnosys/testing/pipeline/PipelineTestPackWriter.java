@@ -130,9 +130,6 @@ public class PipelineTestPackWriter {
         LOGGER.debug("Starting test pack Generation");
         ObjectWriter configObjectWriter = ObjectMapperGenerator.createWriterMapper().writerWithDefaultPrettyPrinter();
         Map<JsonOutputOrder, ObjectWriter> jsonObjectWriters = new EnumMap<>(JsonOutputOrder.class);
-        for (JsonOutputOrder jsonOutputOrder : JsonOutputOrder.values()) {
-            jsonObjectWriters.put(jsonOutputOrder, defaultSerialisation.createWriter(jsonOutputOrder));
-        }
 
         Path resourcesPath = config.getWritePath();
 
@@ -277,6 +274,7 @@ public class PipelineTestPackWriter {
         PipelineModel.Transform transform = pipeline.getTransform();
         Class<? extends RosettaModelObject> inputType = toClass(transform.getInputType());
         Class<? extends RosettaModelObject> functionType = toClass(transform.getFunction());
+        Optional<JsonOutputOrder> linkOrder = config.getLinkJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction());
         Class<? extends RosettaModelObject> outputType = toClass(transform.getOutputType());
         // XSD validation
         Validator outputXsdValidator = Optional.ofNullable(config.getXmlSchemaMap())
@@ -289,8 +287,8 @@ public class PipelineTestPackWriter {
                 pipeline.getInputSerialisation(),
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
-                jsonObjectWriters.get(config.getDefaultWriterJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction())),
-                config.getProjectionJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction()),
+                jsonObjectWriters.computeIfAbsent(linkOrder.orElse(config.getDefaultJsonOutputOrder()), defaultSerialisation::createWriter),
+                linkOrder.orElse(JsonOutputOrder.NATURAL),
                 outputXsdValidator);
     }
 

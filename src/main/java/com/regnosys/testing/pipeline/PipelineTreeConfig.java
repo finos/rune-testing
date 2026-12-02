@@ -156,7 +156,7 @@ public class PipelineTreeConfig {
         Objects.requireNonNull(link, "link");
         Edge edge = new Edge(link.getUpstreamFunction(), link.getFunction());
         link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> {
-            JsonOutputOrder existing = edgeJsonOutputOrders.get(edge);
+            JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(edge, jsonOutputOrder);
             if (existing != null && existing != jsonOutputOrder) {
                 throw new IllegalArgumentException("Link " + edge + " given JSON output order " + existing + " and " + jsonOutputOrder);
             }
@@ -167,18 +167,12 @@ public class PipelineTreeConfig {
         } else {
             addLink(link.getUpstreamFunction(), link.getTransformType(), link.getFunction(), testPackIdFilter);
         }
-        link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> edgeJsonOutputOrders.put(edge, jsonOutputOrder));
         return this;
     }
 
-    /** The {@code JSON} projection order of the link from {@code upstreamFunction} (null for a starting function) to {@code function}. */
-    JsonOutputOrder getProjectionJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
-        return edgeJsonOutputOrders.getOrDefault(new Edge(upstreamFunction, function), JsonOutputOrder.NATURAL);
-    }
-
-    /** The order of the link's output when the model's default writer writes it: the link's own, else the tree's. */
-    JsonOutputOrder getDefaultWriterJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
-        return edgeJsonOutputOrders.getOrDefault(new Edge(upstreamFunction, function), defaultJsonOutputOrder);
+    /** The order set on the link from {@code upstreamFunction} (null for a starting function) to {@code function}, if any. */
+    Optional<JsonOutputOrder> getLinkJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
+        return Optional.ofNullable(edgeJsonOutputOrders.get(new Edge(upstreamFunction, function)));
     }
 
     /** The links added with their own {@link JsonOutputOrder}. */
@@ -294,10 +288,9 @@ public class PipelineTreeConfig {
     }
 
     /**
-     * Sets the property order of the {@code JSON} output the model's default writer writes, for functions with no
-     * {@code @Projection} format, {@link JsonOutputOrder#ALPHABETICAL} unless set, except on links given their own with
-     * {@link PipelineLink#withJsonOutputOrder(JsonOutputOrder)}. It does not reach a {@code JSON} projection. Writing the test
-     * packs fails if the model's default writer is rune-json, which keeps its own order.
+     * Sets the property order of the {@code JSON} output the model's default writer writes, for links without their
+     * own; see {@link JsonOutputOrder}. Writing the test packs fails if the model's default writer is rune-json, which
+     * keeps its own order.
      */
     public PipelineTreeConfig withDefaultJsonOutputOrder(JsonOutputOrder defaultJsonOutputOrder) {
         this.defaultJsonOutputOrder = Objects.requireNonNull(defaultJsonOutputOrder, "defaultJsonOutputOrder");

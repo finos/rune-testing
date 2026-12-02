@@ -222,6 +222,22 @@ class DefaultModelSerialisationTest {
     }
 
     @Test
+    void legacyWritersIgnoreTheOrderTheSharedMapperCachedFirst() throws IOException {
+        DefaultModelSerialisation resolved = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """));
+        resolved.getObjectMapper().writeValueAsString(new UnsortedBean());
+
+        String sorted = resolved.createWriter(JsonOutputOrder.ALPHABETICAL).writeValueAsString(new UnsortedBean());
+        String unsorted = resolved.createWriter(JsonOutputOrder.NATURAL).writeValueAsString(new UnsortedBean());
+
+        assertTrue(sorted.indexOf("\"alpha\"") < sorted.indexOf("\"zulu\""), sorted);
+        assertTrue(unsorted.indexOf("\"zulu\"") < unsorted.indexOf("\"alpha\""), unsorted);
+    }
+
+    @Test
     void jsonOutputOrderIsHonouredByAJsonProjectionOrTheLegacyDefaultWriter() throws IOException {
         DefaultModelSerialisation legacy = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
                 model:

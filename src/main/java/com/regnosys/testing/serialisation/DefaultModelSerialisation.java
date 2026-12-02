@@ -113,8 +113,9 @@ public final class DefaultModelSerialisation {
 
     /**
      * A pretty-printing {@link ObjectWriter} for this model's default {@code JSON} output, in {@code jsonOutputOrder}.
-     * On the legacy path each call builds its own mapper, so writers in different orders can be used together: a
-     * mapper caches each type's property order, so writers sharing one would all write the order cached first.
+     * On the legacy path each call writes through its own copy of {@link #getObjectMapper()}, so writers in different
+     * orders can be used together: a mapper caches each type's property order, so writers sharing one would all write
+     * the order cached first.
      * <p>
      * {@code jsonOutputOrder} is honoured on the legacy path only. Rune-json defines its
      * own canonical field order — {@code RuneJsonAnnotationIntrospector} pins the meta properties
@@ -130,7 +131,7 @@ public final class DefaultModelSerialisation {
         if (runeJson) {
             return objectMapper.writerWithDefaultPrettyPrinter();
         }
-        return jsonOutputOrder.applyTo(RosettaObjectMapper.getNewRosettaObjectMapper()).writerWithDefaultPrettyPrinter();
+        return jsonOutputOrder.applyTo(objectMapper.copy()).writerWithDefaultPrettyPrinter();
     }
 
     /**

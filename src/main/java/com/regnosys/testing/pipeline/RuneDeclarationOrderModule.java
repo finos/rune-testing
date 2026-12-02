@@ -37,7 +37,9 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Writes the properties of a Rune type in the order the type declares its attributes, inherited attributes first,
@@ -58,19 +60,22 @@ final class RuneDeclarationOrderModule extends SimpleModule {
                 if (config.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)) {
                     return beanProperties;
                 }
-                List<String> declared = declaredAttributeNames(beanDesc.getBeanClass());
-                if (!beanProperties.stream().allMatch(property -> declared.contains(property.getName()))) {
+                Map<String, Integer> positions = new HashMap<>();
+                for (String name : declaredAttributeNames(beanDesc.getBeanClass())) {
+                    positions.putIfAbsent(name, positions.size());
+                }
+                if (!beanProperties.stream().allMatch(property -> positions.containsKey(property.getName()))) {
                     return beanProperties;
                 }
                 List<BeanPropertyWriter> ordered = new ArrayList<>(beanProperties);
-                ordered.sort(Comparator.comparingInt(property -> declared.indexOf(property.getName())));
+                ordered.sort(Comparator.comparingInt(property -> positions.get(property.getName())));
                 return ordered;
             }
         });
     }
 
     /** The attribute names of the Rune type {@code beanClass} is or implements, in declaration order; empty for other classes. */
-    static List<String> declaredAttributeNames(Class<?> beanClass) {
+    private static List<String> declaredAttributeNames(Class<?> beanClass) {
         if (!RosettaModelObject.class.isAssignableFrom(beanClass)) {
             return List.of();
         }
