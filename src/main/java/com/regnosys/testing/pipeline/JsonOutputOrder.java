@@ -34,10 +34,8 @@ public enum JsonOutputOrder {
     /** Properties sorted alphabetically. */
     ALPHABETICAL,
     /**
-     * Properties left unsorted, in the order Jackson discovers them on the model class. Generated model classes
-     * declare no {@code @JsonPropertyOrder}, so that order comes from Java reflection, which the JDK does not
-     * specify: it may differ between JDK versions or vendors. Prefer {@link #ALPHABETICAL} for expectation files
-     * compared as text.
+     * A Rune type's properties in the order the type declares its attributes, inherited attributes first, then any it
+     * does not declare alphabetically. Other classes keep the order Jackson gives them.
      */
     NATURAL;
 
@@ -47,6 +45,9 @@ public enum JsonOutputOrder {
      */
     public ObjectMapper applyTo(ObjectMapper mapper) {
         mapper.setConfig(mapper.getSerializationConfig().with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, this == ALPHABETICAL));
+        if (this == NATURAL) {
+            mapper.registerModule(new RuneDeclarationOrderModule());
+        }
         return mapper;
     }
 }
