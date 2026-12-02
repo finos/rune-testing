@@ -25,11 +25,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.finos.rune.mapper.RuneJsonObjectMapper;
 
 /**
- * The property order of a function's {@code JSON} output. Output the model's default writer writes is
- * {@link #ALPHABETICAL} unless set with {@link PipelineTreeConfig#withDefaultJsonOutputOrder(JsonOutputOrder)} or
- * {@code TransformTestExtension.withJsonOutputOrder(JsonOutputOrder)}; a {@code JSON} projection is {@link #NATURAL}
- * unless its link sets one with {@link PipelineLink#withJsonOutputOrder(JsonOutputOrder)} or
- * {@code TransformTestExtension.withJsonOutputOrder(Class, JsonOutputOrder)}.
+ * The property order of a function's {@code JSON} output, set per link with
+ * {@link PipelineLink#withJsonOutputOrder(JsonOutputOrder)}. A link without one is {@link #NATURAL} for a {@code JSON}
+ * projection, and for output the model's default writer writes is the tree's
+ * {@link PipelineTreeConfig#withDefaultJsonOutputOrder(JsonOutputOrder)}, {@link #ALPHABETICAL} unless set.
+ * {@code TransformTestExtension.withJsonOutputOrder(JsonOutputOrder)} sets the order of the output under test.
  */
 public enum JsonOutputOrder {
     /** Properties sorted alphabetically. */
