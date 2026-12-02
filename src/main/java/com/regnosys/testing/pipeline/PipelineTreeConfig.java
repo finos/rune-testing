@@ -102,11 +102,9 @@ public class PipelineTreeConfig {
     }
 
     /**
-     * Adds a starting function that only generates test packs whose id matches the given filter.
-     *
-     * @deprecated Use {@link #add(PipelineLink)} with {@link PipelineLink#withTestPackIdFilter(Predicate)}.
+     * Adds a starting function that only generates test packs whose id matches the given filter, as
+     * {@link PipelineLink#withTestPackIdFilter(Predicate)} does.
      */
-    @Deprecated
     public PipelineTreeConfig starting(TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         return addStarting(transformType, function, testPackIdFilter);
     }
@@ -131,11 +129,8 @@ public class PipelineTreeConfig {
 
     /**
      * Adds a downstream function that, when fed by the given upstream function, only generates test packs whose id matches
-     * the given filter.
-     *
-     * @deprecated Use {@link #add(PipelineLink)} with {@link PipelineLink#withTestPackIdFilter(Predicate)}.
+     * the given filter, as {@link PipelineLink#withTestPackIdFilter(Predicate)} does.
      */
-    @Deprecated
     public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         return addLink(upstreamFunction, transformType, function, testPackIdFilter);
     }
