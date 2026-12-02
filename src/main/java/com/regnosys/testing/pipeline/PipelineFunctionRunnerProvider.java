@@ -52,8 +52,8 @@ public interface PipelineFunctionRunnerProvider {
                                   Validator outputXsdValidator);
 
     /**
-     * The signature released up to 11.147.0 and in 11.148.1. Its {@code JSON} projection output is now
-     * {@link JsonOutputOrder#ALPHABETICAL}, the default everywhere else.
+     * The signature released up to 11.147.0 and in 11.148.1. Its {@code JSON} projection output stays
+     * {@link JsonOutputOrder#NATURAL}, as it was then.
      *
      * @deprecated Use {@link #create(TransformType, Class, Class, PipelineModel.Serialisation, PipelineModel.Serialisation,
      * ObjectMapper, ObjectWriter, JsonOutputOrder, Validator)}.
@@ -68,7 +68,7 @@ public interface PipelineFunctionRunnerProvider {
                                           ObjectWriter defaultJsonObjectWriter,
                                           Validator outputXsdValidator) {
         return create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
-                defaultJsonObjectMapper, defaultJsonObjectWriter, JsonOutputOrder.ALPHABETICAL, outputXsdValidator);
+                defaultJsonObjectMapper, defaultJsonObjectWriter, JsonOutputOrder.NATURAL, outputXsdValidator);
     }
 
     /**

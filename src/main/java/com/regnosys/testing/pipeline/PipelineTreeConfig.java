@@ -140,9 +140,8 @@ public class PipelineTreeConfig {
 
     /**
      * Sets the property order of the {@code JSON} projection output of the link added by the preceding
-     * {@code starting} or {@code add} call, instead of the tree's
-     * {@link #withDefaultJsonOutputOrder(JsonOutputOrder)}:
-     * <pre>{@code .add(upstream, TransformType.PROJECTION, projection).withJsonOutputOrder(JsonOutputOrder.NATURAL)}</pre>
+     * {@code starting} or {@code add} call, {@link JsonOutputOrder#NATURAL} unless set:
+     * <pre>{@code .add(upstream, TransformType.PROJECTION, projection).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)}</pre>
      * Writing the test packs fails if the link is not in the tree or its function does not write a {@code JSON}
      * projection.
      *
@@ -163,7 +162,7 @@ public class PipelineTreeConfig {
 
     /** The {@code JSON} output order of the link from {@code upstreamFunction} (null for a starting function) to {@code function}. */
     JsonOutputOrder getJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
-        return edgeJsonOutputOrders.getOrDefault(new Edge(upstreamFunction, function), defaultJsonOutputOrder);
+        return edgeJsonOutputOrders.getOrDefault(new Edge(upstreamFunction, function), JsonOutputOrder.NATURAL);
     }
 
     /** The links added with their own {@link JsonOutputOrder}. */
@@ -279,8 +278,9 @@ public class PipelineTreeConfig {
     }
 
     /**
-     * Sets the property order of every {@code JSON} output in the tree, {@link JsonOutputOrder#ALPHABETICAL} unless set,
-     * except on links given their own with {@link #withJsonOutputOrder(JsonOutputOrder)}.
+     * Sets the property order of the {@code JSON} output the model's default writer writes, for functions with no
+     * {@code @Projection} format, {@link JsonOutputOrder#ALPHABETICAL} unless set. It does not reach a {@code JSON}
+     * projection, whose order is set per link with {@link #withJsonOutputOrder(JsonOutputOrder)}.
      */
     public PipelineTreeConfig withDefaultJsonOutputOrder(JsonOutputOrder defaultJsonOutputOrder) {
         this.defaultJsonOutputOrder = Objects.requireNonNull(defaultJsonOutputOrder, "defaultJsonOutputOrder");

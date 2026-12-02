@@ -93,7 +93,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     private final ObjectMapper defaultJsonObjectMapper = defaultSerialisation.getObjectMapper();
     private JsonOutputOrder jsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
     // Whether jsonOutputOrder was set with withJsonOutputOrder, so beforeAll checks it applies; the deprecated
-    // withSortJsonPropertiesAlphabetically never failed on a non-JSON output and still does not
+    // withSortJsonPropertiesAlphabetically never failed on a projection and still does not
     private boolean jsonOutputOrderSet;
     // Keyed by upstream function class name, as a PipelineModel names its function
     private final Map<String, JsonOutputOrder> linkJsonOutputOrders = new HashMap<>();
@@ -121,12 +121,12 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     }
 
     /**
-     * Sets the property order of the function's {@code JSON} output, {@link JsonOutputOrder#ALPHABETICAL} unless set,
-     * on every pipeline not given its own with {@link #withJsonOutputOrder(Class, JsonOutputOrder)}. Set it to the
-     * pipeline tree's {@link com.regnosys.testing.pipeline.PipelineTreeConfig#withDefaultJsonOutputOrder default}.
+     * Sets the property order of the function's {@code JSON} output when the model's default writer writes it, as it
+     * does for a function with no {@code @Projection} format, {@link JsonOutputOrder#ALPHABETICAL} unless set. Set it
+     * to the pipeline tree's {@link com.regnosys.testing.pipeline.PipelineTreeConfig#withDefaultJsonOutputOrder default}.
      * <p>
-     * {@link #beforeAll} fails if the function's output is a projection in a format other than {@code JSON}, where
-     * the order would have no effect.
+     * {@link #beforeAll} fails if the function's output is a projection, which this order does not reach: a
+     * {@code JSON} projection's order is set per link with {@link #withJsonOutputOrder(Class, JsonOutputOrder)}.
      */
     public TransformTestExtension<T> withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
         setJsonOutputOrder(jsonOutputOrder);
@@ -138,7 +138,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
      * Sets the property order of the function's {@code JSON} projection output on the pipelines whose upstream
      * pipeline runs {@code upstreamFunction}, matching a link the pipeline tree added with
      * {@code .add(upstreamFunction, transformType, function).withJsonOutputOrder(jsonOutputOrder)}. Pipelines without
-     * one use {@link #withJsonOutputOrder(JsonOutputOrder)}.
+     * one use {@link JsonOutputOrder#NATURAL}.
      * <p>
      * {@link #beforeAll} fails if no pipeline of the function has that upstream function, or the function's output
      * is not a {@code JSON} projection: as in the tree, only the projection writer is built per link.
@@ -214,12 +214,13 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     }
 
     /**
-     * The {@code JSON} output order of each of the function's pipelines, by pipeline id: its link's order if one was
-     * given for its upstream function, else the extension's.
+     * The {@code JSON} output order of each of the function's pipelines, by pipeline id: for a projection, its link's
+     * order if one was given for its upstream function, else {@link JsonOutputOrder#NATURAL}; otherwise the
+     * extension's.
      *
      * @throws IllegalArgumentException if an order cannot apply: a link order names an upstream function no pipeline
      *                                  has, or is given for output that is not a {@code JSON} projection, or the
-     *                                  extension's order was set for a projection in another format
+     *                                  extension's order was set for a projection
      */
     @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
     Map<String, JsonOutputOrder> jsonOutputOrders(List<PipelineModel> allPipelineModels, List<PipelineModel> functionPipelineModels) {
@@ -239,11 +240,14 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                 }
                 unmatchedLinks.remove(upstreamFunction);
                 orders.put(m.getId(), linkOrder);
-            } else {
-                if (jsonOutputOrderSet && outputFormat.isPresent() && outputFormat.get() != SerializationFormat.JSON) {
+            } else if (outputFormat.isPresent()) {
+                if (jsonOutputOrderSet) {
                     throw new IllegalArgumentException("JSON output order given for " + funcType.getName()
-                            + ", but its output is a " + outputFormat.get() + " projection");
+                            + ", but its output is a " + outputFormat.get() + " projection; set a JSON projection's order"
+                            + " per link with withJsonOutputOrder(upstreamFunction, jsonOutputOrder)");
                 }
+                orders.put(m.getId(), JsonOutputOrder.NATURAL);
+            } else {
                 orders.put(m.getId(), jsonOutputOrder);
             }
         }

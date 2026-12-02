@@ -21,10 +21,11 @@ package com.regnosys.testing.pipeline;
  */
 
 /**
- * The property order of a function's {@code JSON} output: a tree's default with
- * {@link PipelineTreeConfig#withDefaultJsonOutputOrder(JsonOutputOrder)}, one link's with
- * {@link PipelineTreeConfig#withJsonOutputOrder(JsonOutputOrder)}, and a test's with
- * {@code TransformTestExtension.withJsonOutputOrder}.
+ * The property order of a function's {@code JSON} output. Output the model's default writer writes is
+ * {@link #ALPHABETICAL} unless set with {@link PipelineTreeConfig#withDefaultJsonOutputOrder(JsonOutputOrder)} or
+ * {@code TransformTestExtension.withJsonOutputOrder(JsonOutputOrder)}; a {@code JSON} projection is {@link #NATURAL}
+ * unless its link sets one with {@link PipelineTreeConfig#withJsonOutputOrder(JsonOutputOrder)} or
+ * {@code TransformTestExtension.withJsonOutputOrder(Class, JsonOutputOrder)}.
  */
 public enum JsonOutputOrder {
     /** Properties sorted alphabetically. */

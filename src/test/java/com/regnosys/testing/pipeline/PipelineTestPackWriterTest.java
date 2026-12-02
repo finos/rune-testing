@@ -243,11 +243,12 @@ public class PipelineTestPackWriterTest {
         };
         PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
 
-        // Middle runs under two upstreams; only its link from Start is natural. Mapping the output type to JSON makes
+        // Middle runs under two upstreams; only its link from Start is alphabetical, and the tree default does not
+        // reach projections. Mapping the output type to JSON makes
         // every function a JSON projection.
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
                 .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
                 .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
                 .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.JSON))
@@ -256,7 +257,7 @@ public class PipelineTestPackWriterTest {
                 .withWritePath(tempDir);
         writer.writeTestPacks(chain);
 
-        assertEquals(List.of("Middle=ALPHABETICAL", "Middle=NATURAL", "MiddleA=ALPHABETICAL", "Start=ALPHABETICAL"),
+        assertEquals(List.of("Middle=ALPHABETICAL", "Middle=NATURAL", "MiddleA=NATURAL", "Start=NATURAL"),
                 sortByFunction.stream().sorted().collect(Collectors.toList()));
     }
 

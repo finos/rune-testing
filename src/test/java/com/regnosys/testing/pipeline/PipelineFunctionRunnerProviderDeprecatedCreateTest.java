@@ -40,10 +40,10 @@ class PipelineFunctionRunnerProviderDeprecatedCreateTest {
     };
 
     @Test
-    void signatureWithoutAnOrderUsesAlphabetical() {
+    void signatureWithoutAnOrderUsesNatural() {
         recordingProvider.create(null, null, Object.class, null, null, null, null, null);
 
-        assertEquals(List.of(JsonOutputOrder.ALPHABETICAL), orders);
+        assertEquals(List.of(JsonOutputOrder.NATURAL), orders);
     }
 
     @Test

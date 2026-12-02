@@ -68,9 +68,9 @@ class JsonOutputOrderTest {
     }
 
     @Test
-    void linkWithoutAnOrderUsesTheTreeSetting() {
+    void linkWithoutAnOrderIsNaturalWhateverTheTreeDefault() {
         PipelineTreeConfig config = new PipelineTreeConfig()
-                .withDefaultJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .withDefaultJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
                 .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
 
         assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
@@ -99,11 +99,11 @@ class JsonOutputOrderTest {
         PipelineTreeConfig config = new PipelineTreeConfig()
                 .withDefaultJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
                 .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class)
-                .withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                .withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
                 .add(XmlProjectionFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
 
-        assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
-        assertEquals(JsonOutputOrder.ALPHABETICAL, config.getJsonOutputOrder(XmlProjectionFunction.class, JsonProjectionFunction.class));
+        assertEquals(JsonOutputOrder.ALPHABETICAL, config.getJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
+        assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(XmlProjectionFunction.class, JsonProjectionFunction.class));
     }
 
     @Test

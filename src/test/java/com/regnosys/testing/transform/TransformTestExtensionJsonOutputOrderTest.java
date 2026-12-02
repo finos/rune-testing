@@ -62,28 +62,34 @@ class TransformTestExtensionJsonOutputOrderTest {
 
     @Test
     void eachPipelineGetsTheOrderOfItsLink() {
-        // The function runs under two upstreams, and only its link from Start is natural, as a tree can set it
+        // The function runs under two upstreams, and only its link from Start is alphabetical, as a tree can set it
         PipelineModel fromStart = pipeline("json-from-start", JsonProjection.class, "start");
         PipelineModel fromMiddleA = pipeline("json-from-middle-a", JsonProjection.class, "middle-a");
         TransformTestExtension<JsonProjection> extension = extension(JsonProjection.class)
-                .withJsonOutputOrder(Start.class, JsonOutputOrder.NATURAL);
+                .withJsonOutputOrder(Start.class, JsonOutputOrder.ALPHABETICAL);
 
         Map<String, JsonOutputOrder> orders = extension.jsonOutputOrders(List.of(START, MIDDLE_A, fromStart, fromMiddleA), List.of(fromStart, fromMiddleA));
 
-        assertEquals(Map.of("json-from-start", JsonOutputOrder.NATURAL, "json-from-middle-a", JsonOutputOrder.ALPHABETICAL), orders);
+        assertEquals(Map.of("json-from-start", JsonOutputOrder.ALPHABETICAL, "json-from-middle-a", JsonOutputOrder.NATURAL), orders);
     }
 
     @Test
-    void pipelinesWithoutALinkOrderUseTheExtensionOrder() {
+    void jsonProjectionWithoutALinkOrderIsNatural() {
         PipelineModel fromStart = pipeline("json-from-start", JsonProjection.class, "start");
-        PipelineModel fromMiddleA = pipeline("json-from-middle-a", JsonProjection.class, "middle-a");
+
+        assertEquals(Map.of("json-from-start", JsonOutputOrder.NATURAL),
+                extension(JsonProjection.class).jsonOutputOrders(List.of(START, fromStart), List.of(fromStart)));
+    }
+
+    @Test
+    void orderOnAJsonProjectionFails() {
+        PipelineModel fromStart = pipeline("json-from-start", JsonProjection.class, "start");
         TransformTestExtension<JsonProjection> extension = extension(JsonProjection.class)
-                .withJsonOutputOrder(JsonOutputOrder.NATURAL)
-                .withJsonOutputOrder(MiddleA.class, JsonOutputOrder.ALPHABETICAL);
+                .withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL);
 
-        Map<String, JsonOutputOrder> orders = extension.jsonOutputOrders(List.of(START, MIDDLE_A, fromStart, fromMiddleA), List.of(fromStart, fromMiddleA));
-
-        assertEquals(Map.of("json-from-start", JsonOutputOrder.NATURAL, "json-from-middle-a", JsonOutputOrder.ALPHABETICAL), orders);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> extension.jsonOutputOrders(List.of(START, fromStart), List.of(fromStart)));
+        assertTrue(e.getMessage().contains("JSON projection"), e.getMessage());
     }
 
     @Test
