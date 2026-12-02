@@ -162,7 +162,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                     m.getOutputSerialisation(),
                     defaultJsonObjectMapper,
                     jsonObjectWriter,
-                    jsonOutputOrder == JsonOutputOrder.ALPHABETICAL,
+                    jsonOutputOrder,
                     outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);
         });

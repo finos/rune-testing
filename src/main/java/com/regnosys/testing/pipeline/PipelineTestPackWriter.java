@@ -288,7 +288,7 @@ public class PipelineTestPackWriter {
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
                 jsonObjectWriter,
-                config.getJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction()) == JsonOutputOrder.ALPHABETICAL,
+                config.getJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction()),
                 outputXsdValidator);
     }
 

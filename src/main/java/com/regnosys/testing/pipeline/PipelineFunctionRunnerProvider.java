@@ -37,9 +37,9 @@ public interface PipelineFunctionRunnerProvider {
      *
      * @param defaultJsonObjectWriter the output writer when neither the function's {@code @Projection} nor
      *                                {@code outputSerialisation} names a format; the provider does not change it
-     * @param sortJsonPropertiesAlphabetically whether the {@code JSON} output writer the provider builds from the
-     *                                function's {@code @Projection} or {@code outputSerialisation} sorts properties
-     *                                alphabetically; writers for other formats keep their own order
+     * @param jsonOutputOrder the property order of the {@code JSON} output writer the provider builds from the
+     *                        function's {@code @Projection} or {@code outputSerialisation}; writers for other formats
+     *                        keep their own order
      */
     PipelineFunctionRunner create(TransformType transformType,
                                   Class<? extends RosettaModelObject> inputType,
@@ -48,6 +48,6 @@ public interface PipelineFunctionRunnerProvider {
                                   PipelineModel.Serialisation outputSerialisation,
                                   ObjectMapper defaultJsonObjectMapper,
                                   ObjectWriter defaultJsonObjectWriter,
-                                  boolean sortJsonPropertiesAlphabetically,
+                                  JsonOutputOrder jsonOutputOrder,
                                   Validator outputXsdValidator);
 }

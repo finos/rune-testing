@@ -58,7 +58,7 @@ class PipelineFunctionRunnerProviderImplTest {
 
     @Test
     void jsonProjectionOutputIsSortedWhenSortingIsRequested() throws Exception {
-        ObjectWriter writer = provider.createOutputWriter(JsonProjectionFunction.class, null, defaultWriter, true);
+        ObjectWriter writer = provider.createOutputWriter(JsonProjectionFunction.class, null, defaultWriter, JsonOutputOrder.ALPHABETICAL);
 
         String json = writer.writeValueAsString(new FieldsOutOfAlphabeticalOrder());
 
@@ -72,21 +72,21 @@ class PipelineFunctionRunnerProviderImplTest {
     void jsonPipelineSerialisationOutputIsSortedWhenSortingIsRequested() {
         PipelineModel.Serialisation json = new PipelineModel.Serialisation(PipelineModel.Serialisation.Format.JSON, null);
 
-        ObjectWriter writer = provider.createOutputWriter(UnannotatedFunction.class, json, defaultWriter, true);
+        ObjectWriter writer = provider.createOutputWriter(UnannotatedFunction.class, json, defaultWriter, JsonOutputOrder.ALPHABETICAL);
 
         assertTrue(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
     }
 
     @Test
     void jsonProjectionOutputIsNotSortedWhenSortingIsNotRequested() {
-        ObjectWriter writer = provider.createOutputWriter(JsonProjectionFunction.class, null, defaultWriter, false);
+        ObjectWriter writer = provider.createOutputWriter(JsonProjectionFunction.class, null, defaultWriter, JsonOutputOrder.NATURAL);
 
         assertFalse(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
     }
 
     @Test
     void xmlProjectionOutputIsNotSortedWhenSortingIsRequested() {
-        ObjectWriter writer = provider.createOutputWriter(XmlProjectionFunction.class, null, defaultWriter, true);
+        ObjectWriter writer = provider.createOutputWriter(XmlProjectionFunction.class, null, defaultWriter, JsonOutputOrder.ALPHABETICAL);
 
         assertFalse(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
     }

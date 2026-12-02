@@ -236,10 +236,10 @@ public class PipelineTestPackWriterTest {
 
         List<String> sortByFunction = Collections.synchronizedList(new ArrayList<>());
         PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
-                                                            jsonObjectMapper, jsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator) -> {
-            sortByFunction.add(functionType.getSimpleName() + "=" + sortJsonPropertiesAlphabetically);
+                                                            jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator) -> {
+            sortByFunction.add(functionType.getSimpleName() + "=" + jsonOutputOrder);
             return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
-                    jsonObjectMapper, jsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator);
+                    jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator);
         };
         PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
 
@@ -256,7 +256,7 @@ public class PipelineTestPackWriterTest {
                 .withWritePath(tempDir);
         writer.writeTestPacks(chain);
 
-        assertEquals(List.of("Middle=false", "Middle=true", "MiddleA=true", "Start=true"),
+        assertEquals(List.of("Middle=ALPHABETICAL", "Middle=NATURAL", "MiddleA=ALPHABETICAL", "Start=ALPHABETICAL"),
                 sortByFunction.stream().sorted().collect(Collectors.toList()));
     }
 
