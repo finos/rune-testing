@@ -98,14 +98,20 @@ public class PipelineTreeConfig {
      * input folder. It generates every test pack found there, subject only to the tree-wide filter.
      */
     public PipelineTreeConfig starting(TransformType transformType, Class<? extends RosettaFunction> function) {
-        return starting(transformType, function, ALL_TEST_PACKS);
+        return addStarting(transformType, function, ALL_TEST_PACKS);
     }
 
     /**
      * Adds a starting function that only generates test packs whose id matches the given filter.
-     * The filter cascades: every function downstream of this one is also restricted to these test packs.
+     *
+     * @deprecated Use {@link #add(PipelineLink)} with {@link PipelineLink#withTestPackIdFilter(Predicate)}.
      */
+    @Deprecated
     public PipelineTreeConfig starting(TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
+        return addStarting(transformType, function, testPackIdFilter);
+    }
+
+    private PipelineTreeConfig addStarting(TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         starting.add(new TransformFunction(function, transformType));
         addEdgeTestPackIdFilter(new Edge(null, function), testPackIdFilter);
         return this;
@@ -120,19 +126,21 @@ public class PipelineTreeConfig {
      * test pack its upstream function generated.
      */
     public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function) {
-        return add(upstreamFunction, transformType, function, ALL_TEST_PACKS);
+        return addLink(upstreamFunction, transformType, function, ALL_TEST_PACKS);
     }
 
     /**
      * Adds a downstream function that, when fed by the given upstream function, only generates test packs whose id matches
-     * the given filter. The filter cascades: a node's effective filter is the intersection of the filters on the path from
-     * its starting function, so functions further downstream are also restricted to these test packs.
-     * <p>
-     * The filter belongs to the upstream-to-function link rather than the function, so the same function can be given a
-     * different filter under a different upstream function. Adding the same link more than once unions the filters, and
-     * adding it without a filter accepts all test packs, so merging trees never narrows a link that was unfiltered.
+     * the given filter.
+     *
+     * @deprecated Use {@link #add(PipelineLink)} with {@link PipelineLink#withTestPackIdFilter(Predicate)}.
      */
+    @Deprecated
     public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
+        return addLink(upstreamFunction, transformType, function, testPackIdFilter);
+    }
+
+    private PipelineTreeConfig addLink(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         conf.put(upstreamFunction, new TransformFunction(function, transformType));
         addEdgeTestPackIdFilter(new Edge(upstreamFunction, function), testPackIdFilter);
         return this;
@@ -148,9 +156,9 @@ public class PipelineTreeConfig {
         Objects.requireNonNull(link, "link");
         Predicate<String> testPackIdFilter = link.getTestPackIdFilter().orElse(ALL_TEST_PACKS);
         if (link.getUpstreamFunction() == null) {
-            starting(link.getTransformType(), link.getFunction(), testPackIdFilter);
+            addStarting(link.getTransformType(), link.getFunction(), testPackIdFilter);
         } else {
-            add(link.getUpstreamFunction(), link.getTransformType(), link.getFunction(), testPackIdFilter);
+            addLink(link.getUpstreamFunction(), link.getTransformType(), link.getFunction(), testPackIdFilter);
         }
         Edge edge = new Edge(link.getUpstreamFunction(), link.getFunction());
         link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> {

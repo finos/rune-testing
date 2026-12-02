@@ -94,10 +94,10 @@ class PipelineTreeBuilderTest {
     @Test
     void createPipelineTreeCascadesTestPackFilters() {
         PipelineTreeConfig config = new PipelineTreeConfig("testPrefix")
-                .starting(TransformType.ENRICH, helper.startClass(), equalsTo("tp-1", "tp-2", "tp-3"))
-                .add(helper.startClass(), TransformType.REPORT, helper.middleAClass(), equalsTo("tp-1", "tp-2"))
+                .add(PipelineLink.starting(TransformType.ENRICH, helper.startClass()).withTestPackIdFilter(equalsTo("tp-1", "tp-2", "tp-3")))
+                .add(PipelineLink.of(helper.startClass(), TransformType.REPORT, helper.middleAClass()).withTestPackIdFilter(equalsTo("tp-1", "tp-2")))
                 .add(helper.startClass(), TransformType.REPORT, helper.middleBClass())
-                .add(helper.middleAClass(), TransformType.PROJECTION, helper.endAClass(), equalsTo("tp-2", "tp-3"));
+                .add(PipelineLink.of(helper.middleAClass(), TransformType.PROJECTION, helper.endAClass()).withTestPackIdFilter(equalsTo("tp-2", "tp-3")));
 
         Map<String, PipelineNode> nodes = nodesById(config);
 
@@ -111,8 +111,8 @@ class PipelineTreeBuilderTest {
     void createPipelineTreeAppliesTestPackFilterPerUpstreamFunction() {
         PipelineTreeConfig config = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.middleAClass())
-                .starting(TransformType.ENRICH, helper.middleBClass(), equalsTo("tp-pre"))
-                .add(helper.middleAClass(), TransformType.REPORT, helper.endClass(), equalsTo("tp-1"))
+                .add(PipelineLink.starting(TransformType.ENRICH, helper.middleBClass()).withTestPackIdFilter(equalsTo("tp-pre")))
+                .add(PipelineLink.of(helper.middleAClass(), TransformType.REPORT, helper.endClass()).withTestPackIdFilter(equalsTo("tp-1")))
                 .add(helper.middleBClass(), TransformType.REPORT, helper.endClass());
 
         Map<String, PipelineNode> nodes = nodesById(config);
@@ -125,8 +125,8 @@ class PipelineTreeBuilderTest {
     void createPipelineTreeUnionsFiltersOfRepeatedLink() {
         PipelineTreeConfig config = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.REPORT, helper.middleClass(), equalsTo("tp-1"))
-                .add(helper.startClass(), TransformType.REPORT, helper.middleClass(), equalsTo("tp-2"));
+                .add(PipelineLink.of(helper.startClass(), TransformType.REPORT, helper.middleClass()).withTestPackIdFilter(equalsTo("tp-1")))
+                .add(PipelineLink.of(helper.startClass(), TransformType.REPORT, helper.middleClass()).withTestPackIdFilter(equalsTo("tp-2")));
 
         Map<String, PipelineNode> nodes = nodesById(config);
 
@@ -138,12 +138,12 @@ class PipelineTreeBuilderTest {
     void createPipelineTreeKeepsAllTestPacksWhenRepeatedLinkHasNoFilter() {
         PipelineTreeConfig filteredFirst = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.REPORT, helper.middleClass(), equalsTo("tp-1"))
+                .add(PipelineLink.of(helper.startClass(), TransformType.REPORT, helper.middleClass()).withTestPackIdFilter(equalsTo("tp-1")))
                 .add(helper.startClass(), TransformType.REPORT, helper.middleClass());
         PipelineTreeConfig unfilteredFirst = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
                 .add(helper.startClass(), TransformType.REPORT, helper.middleClass())
-                .add(helper.startClass(), TransformType.REPORT, helper.middleClass(), equalsTo("tp-1"));
+                .add(PipelineLink.of(helper.startClass(), TransformType.REPORT, helper.middleClass()).withTestPackIdFilter(equalsTo("tp-1")));
 
         assertAccepts(nodesById(filteredFirst).get("pipeline-report-testPrefix-start-middle"), "tp-1", "tp-2", "tp-3", "tp-pre");
         assertAccepts(nodesById(unfilteredFirst).get("pipeline-report-testPrefix-start-middle"), "tp-1", "tp-2", "tp-3", "tp-pre");
@@ -153,7 +153,7 @@ class PipelineTreeBuilderTest {
     void createPipelineTreeKeepsAllTestPacksWhenRepeatedStartingHasNoFilter() {
         PipelineTreeConfig config = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .starting(TransformType.ENRICH, helper.startClass(), equalsTo("tp-1"));
+                .add(PipelineLink.starting(TransformType.ENRICH, helper.startClass()).withTestPackIdFilter(equalsTo("tp-1")));
 
         assertAccepts(nodesById(config).get("pipeline-enrich-testPrefix-start"), "tp-1", "tp-2", "tp-3", "tp-pre");
     }

@@ -64,8 +64,12 @@ public final class PipelineLink {
     }
 
     /**
-     * Generates only the test packs whose id matches {@code testPackIdFilter}, as
-     * {@link PipelineTreeConfig#add(Class, TransformType, Class, Predicate)} does; every test pack unless set.
+     * Generates only the test packs whose id matches {@code testPackIdFilter}; every test pack unless set.
+     * <p>
+     * The filter cascades: a function's effective filter is the intersection of the filters on the path from its
+     * starting function. It belongs to this link rather than the function, so the same function can be given a different
+     * filter under a different upstream function. Adding the same link more than once unions the filters, and adding it
+     * without a filter accepts all test packs, so merging trees never narrows a link that was unfiltered.
      */
     public PipelineLink withTestPackIdFilter(Predicate<String> testPackIdFilter) {
         return new PipelineLink(upstreamFunction, transformType, function, Objects.requireNonNull(testPackIdFilter, "testPackIdFilter"), jsonOutputOrder);

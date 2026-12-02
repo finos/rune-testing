@@ -191,7 +191,7 @@ public class PipelineTestPackWriterTest {
 
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.REPORT, helper.middleAClass(), equalsTo("test-pack-1"))
+                .add(PipelineLink.of(helper.startClass(), TransformType.REPORT, helper.middleAClass()).withTestPackIdFilter(equalsTo("test-pack-1")))
                 .add(helper.startClass(), TransformType.REPORT, helper.middleBClass())
                 .add(helper.middleAClass(), TransformType.PROJECTION, helper.endAClass())
                 .strictUniqueIds()
