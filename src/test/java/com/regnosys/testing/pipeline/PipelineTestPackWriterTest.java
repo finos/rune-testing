@@ -40,9 +40,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.function.Predicate;
 
@@ -231,38 +230,42 @@ public class PipelineTestPackWriterTest {
     }
 
     @Test
-    void writeTestPacksGivesEachFunctionItsOwnSortSetting(@TempDir Path tempDir) throws Exception {
+    void writeTestPacksGivesEachLinkItsOwnJsonOutputOrder(@TempDir Path tempDir) throws Exception {
         Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
         Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
 
-        Map<String, Boolean> sortByFunction = new ConcurrentHashMap<>();
+        List<String> sortByFunction = Collections.synchronizedList(new ArrayList<>());
         PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
                                                             jsonObjectMapper, jsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator) -> {
-            sortByFunction.put(functionType.getSimpleName(), sortJsonPropertiesAlphabetically);
+            sortByFunction.add(functionType.getSimpleName() + "=" + sortJsonPropertiesAlphabetically);
             return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
                     jsonObjectMapper, jsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator);
         };
         PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
 
-        // Mapping the functions' output type to JSON makes both of them JSON projections
+        // Middle runs under two upstreams; only its link from Start is natural. Mapping the output type to JSON makes
+        // every function a JSON projection.
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass())
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass(), JsonOutputOrder.NATURAL)
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
+                .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
                 .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.JSON))
                 .withSortJsonPropertiesAlphabetically(true)
-                .withSortJsonPropertiesAlphabetically(helper.middleClass(), false)
                 .strictUniqueIds()
                 .withWritePath(tempDir);
         writer.writeTestPacks(chain);
 
-        assertEquals(Map.of(helper.startClass().getSimpleName(), true, helper.middleClass().getSimpleName(), false), sortByFunction);
+        assertEquals(List.of("Middle=false", "Middle=true", "MiddleA=true", "Start=true"),
+                sortByFunction.stream().sorted().collect(Collectors.toList()));
     }
 
     @Test
-    void writeTestPacksFailsWhenASortSettingNamesAFunctionNotInTheTree(@TempDir Path tempDir) {
+    void writeTestPacksFailsWhenAJsonOutputOrderNamesALinkNotInTheTree(@TempDir Path tempDir) {
+        // Middle is never added, so its link to End never becomes a node
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .withSortJsonPropertiesAlphabetically(helper.endClass(), false)
+                .add(helper.middleClass(), TransformType.ENRICH, helper.endClass(), JsonOutputOrder.NATURAL)
                 .strictUniqueIds()
                 .withWritePath(tempDir);
 
@@ -272,10 +275,10 @@ public class PipelineTestPackWriterTest {
     }
 
     @Test
-    void writeTestPacksFailsWhenASortSettingNamesAFunctionWithoutJsonProjectionOutput(@TempDir Path tempDir) {
+    void writeTestPacksFailsWhenAJsonOutputOrderNamesALinkWithoutJsonProjectionOutput(@TempDir Path tempDir) {
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .withSortJsonPropertiesAlphabetically(helper.startClass(), false)
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass(), JsonOutputOrder.NATURAL)
                 .strictUniqueIds()
                 .withWritePath(tempDir);
 

@@ -40,7 +40,6 @@ import com.regnosys.testing.reports.ObjectMapperGenerator;
 import com.regnosys.testing.serialisation.DefaultModelSerialisation;
 import com.regnosys.testing.validation.ValidationSummariser;
 import com.rosetta.model.lib.RosettaModelObject;
-import com.rosetta.model.lib.functions.RosettaFunction;
 import com.rosetta.model.lib.transform.SerializationFormat;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -136,7 +135,7 @@ public class PipelineTestPackWriter {
         Path resourcesPath = config.getWritePath();
 
         PipelineTree pipelineTree = pipelineTreeBuilder.createPipelineTree(config);
-        checkSortOverridesApply(pipelineTree, config);
+        checkJsonOutputOrdersApply(pipelineTree, config);
 
         createCsvSampleFiles(resourcesPath, config.getCsvTestPackSourceFiles());
 
@@ -183,7 +182,7 @@ public class PipelineTestPackWriter {
                     if (!filteredTestPackToSamples.isEmpty()) {
                         // One pipeline model and function runner per node, shared by all its test packs and samples
                         PipelineModel pipeline = pipelineModelBuilder.build(pipelineNode, config);
-                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipeline, config, jsonObjectWriter);
+                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipelineNode, pipeline, config, jsonObjectWriter);
                         for (String testPackId : filteredTestPackToSamples.keySet()) {
                             List<Path> inputSamplesForTestPack = filteredTestPackToSamples.get(testPackId);
                             runs.add(startTestPack(resourcesPath, inputPath, outputPath, testPackId, inputSamplesForTestPack, pipelineNode, pipeline, functionRunner, executor));
@@ -272,7 +271,7 @@ public class PipelineTestPackWriter {
      * Creates the function runner for a node: it reads each input sample, runs the node's function, post-processes and
      * validates the result, and serialises it.
      */
-    private PipelineFunctionRunner createFunctionRunner(PipelineModel pipeline, PipelineTreeConfig config, ObjectWriter jsonObjectWriter) {
+    private PipelineFunctionRunner createFunctionRunner(PipelineNode pipelineNode, PipelineModel pipeline, PipelineTreeConfig config, ObjectWriter jsonObjectWriter) {
         PipelineModel.Transform transform = pipeline.getTransform();
         Class<? extends RosettaModelObject> inputType = toClass(transform.getInputType());
         Class<? extends RosettaModelObject> functionType = toClass(transform.getFunction());
@@ -289,36 +288,41 @@ public class PipelineTestPackWriter {
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
                 jsonObjectWriter,
-                config.isSortJsonPropertiesAlphabetically(functionType),
+                config.isSortJsonPropertiesAlphabetically(upstreamFunction(pipelineNode), pipelineNode.getFunction()),
                 outputXsdValidator);
     }
 
     /**
-     * Fails if a function given its own sort setting is not in the tree, or does not write a {@code JSON}
-     * projection: only that writer is built per function, so the setting would have no effect.
+     * Fails if a link added with its own {@link JsonOutputOrder} is not in the tree, or its function does not write a
+     * {@code JSON} projection: only that writer is built per node, so the order would have no effect.
      */
-    void checkSortOverridesApply(PipelineTree pipelineTree, PipelineTreeConfig config) {
-        Set<Class<? extends RosettaFunction>> overrides = config.getSortJsonPropertiesAlphabeticallyOverrides();
-        if (overrides.isEmpty()) {
+    void checkJsonOutputOrdersApply(PipelineTree pipelineTree, PipelineTreeConfig config) {
+        Set<PipelineTreeConfig.Edge> unchecked = new HashSet<>(config.getJsonOutputOrderLinks());
+        if (unchecked.isEmpty()) {
             return;
         }
-        Set<Class<? extends RosettaFunction>> unchecked = new HashSet<>(overrides);
         for (PipelineNode node : pipelineTree.getNodeList()) {
-            Class<? extends RosettaFunction> function = node.getFunction();
-            if (!overrides.contains(function)) {
+            PipelineTreeConfig.Edge link = unchecked.stream()
+                    .filter(edge -> edge.getFunction() == node.getFunction() && edge.getUpstreamFunction() == upstreamFunction(node))
+                    .findFirst()
+                    .orElse(null);
+            if (link == null) {
                 continue;
             }
             PipelineModel pipeline = pipelineModelBuilder.build(node, config);
-            if (!writesJsonProjection(function, pipeline.getOutputSerialisation())) {
-                throw new IllegalArgumentException("Sort setting given for " + function.getName()
-                        + ", but its output is not a JSON projection");
+            if (!writesJsonProjection(node.getFunction(), pipeline.getOutputSerialisation())) {
+                throw new IllegalArgumentException("JSON output order given for " + link + ", but its output is not a JSON projection");
             }
-            unchecked.remove(function);
+            unchecked.remove(link);
         }
         if (!unchecked.isEmpty()) {
-            throw new IllegalArgumentException("Sort setting given for functions not in the pipeline tree: "
-                    + unchecked.stream().map(Class::getName).sorted().collect(Collectors.joining(", ")));
+            throw new IllegalArgumentException("JSON output order given for links not in the pipeline tree: "
+                    + unchecked.stream().map(Object::toString).sorted().collect(Collectors.joining(", ")));
         }
+    }
+
+    private static Class<?> upstreamFunction(PipelineNode node) {
+        return node.getUpstream() == null ? null : node.getUpstream().getFunction();
     }
 
     /** Whether {@code function}'s output is {@code JSON} named by its {@code @Projection} or the pipeline serialisation. */

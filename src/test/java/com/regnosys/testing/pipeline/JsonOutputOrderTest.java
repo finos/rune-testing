@@ -21,15 +21,17 @@ package com.regnosys.testing.pipeline;
  */
 
 import com.regnosys.rosetta.common.transform.PipelineModel;
+import com.regnosys.rosetta.common.transform.TransformType;
 import com.rosetta.model.lib.functions.RosettaFunction;
 import com.rosetta.model.lib.transform.Projection;
 import com.rosetta.model.lib.transform.SerializationFormat;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class PipelineTestPackWriterSortOverrideTest {
+class JsonOutputOrderTest {
 
     @Projection(format = SerializationFormat.JSON)
     private static class JsonProjectionFunction implements RosettaFunction {
@@ -65,19 +67,41 @@ class PipelineTestPackWriterSortOverrideTest {
     }
 
     @Test
-    void functionSettingOverridesTheTreeSettingForThatFunctionOnly() {
+    void linkOrderOverridesTheTreeSettingForThatLinkOnly() {
         PipelineTreeConfig config = new PipelineTreeConfig()
                 .withSortJsonPropertiesAlphabetically(true)
-                .withSortJsonPropertiesAlphabetically(JsonProjectionFunction.class, false);
+                .starting(TransformType.REPORT, UnannotatedFunction.class)
+                .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class, JsonOutputOrder.NATURAL)
+                .add(XmlProjectionFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
 
-        assertFalse(config.isSortJsonPropertiesAlphabetically(JsonProjectionFunction.class));
-        assertTrue(config.isSortJsonPropertiesAlphabetically(XmlProjectionFunction.class));
+        assertFalse(config.isSortJsonPropertiesAlphabetically(UnannotatedFunction.class, JsonProjectionFunction.class));
+        assertTrue(config.isSortJsonPropertiesAlphabetically(XmlProjectionFunction.class, JsonProjectionFunction.class));
     }
 
     @Test
-    void functionWithoutASettingUsesTheTreeSetting() {
-        PipelineTreeConfig config = new PipelineTreeConfig().withSortJsonPropertiesAlphabetically(false);
+    void linkWithoutAnOrderUsesTheTreeSetting() {
+        PipelineTreeConfig config = new PipelineTreeConfig()
+                .withSortJsonPropertiesAlphabetically(false)
+                .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
 
-        assertFalse(config.isSortJsonPropertiesAlphabetically(UnannotatedFunction.class));
+        assertFalse(config.isSortJsonPropertiesAlphabetically(UnannotatedFunction.class, JsonProjectionFunction.class));
+    }
+
+    @Test
+    void addingALinkAgainWithTheSameOrderIsAllowed() {
+        PipelineTreeConfig config = new PipelineTreeConfig()
+                .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class, JsonOutputOrder.NATURAL)
+                .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class, JsonOutputOrder.NATURAL);
+
+        assertFalse(config.isSortJsonPropertiesAlphabetically(UnannotatedFunction.class, JsonProjectionFunction.class));
+    }
+
+    @Test
+    void addingALinkAgainWithADifferentOrderFails() {
+        PipelineTreeConfig config = new PipelineTreeConfig()
+                .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class, JsonOutputOrder.NATURAL);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                config.add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class, JsonOutputOrder.ALPHABETICAL));
     }
 }

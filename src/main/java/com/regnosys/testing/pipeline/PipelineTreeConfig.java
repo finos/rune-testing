@@ -50,13 +50,13 @@ public class PipelineTreeConfig {
     private final String modelId;
     private final Multimap<Class<? extends RosettaFunction>, TransformFunction> conf = ArrayListMultimap.create();
     private final Map<Edge, Predicate<String>> edgeTestPackIdFilters = new HashMap<>();
-    
+    private final Map<Edge, JsonOutputOrder> edgeJsonOutputOrders = new HashMap<>();
+
     private ImmutableMap<Class<?>, String> xmlConfigMap;
     private ImmutableMap<Class<?>, String> xmlSchemaMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> inputSerialisationFormatMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> outputSerialisationFormatMap;
     private Boolean sortJsonPropertiesAlphabetically;
-    private final Map<Class<? extends RosettaFunction>, Boolean> sortJsonPropertiesAlphabeticallyByFunction = new HashMap<>();
     private PipelineTestPackFilter pipelineTestPackFilter;
     private boolean strictUniqueIds;
     private Path writePath;
@@ -132,6 +132,33 @@ public class PipelineTreeConfig {
         conf.put(upstreamFunction, new TransformFunction(function, transformType));
         addEdgeTestPackIdFilter(new Edge(upstreamFunction, function), testPackIdFilter);
         return this;
+    }
+
+    /**
+     * Adds a downstream function whose {@code JSON} projection output, when fed by the given upstream function, has the
+     * given property order instead of the tree's {@link #withSortJsonPropertiesAlphabetically(boolean)} setting.
+     * Writing the test packs fails if the link is not in the tree or the function does not write a {@code JSON}
+     * projection, and adding the same link with a different order fails here.
+     */
+    public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, JsonOutputOrder jsonOutputOrder) {
+        Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
+        Edge edge = new Edge(upstreamFunction, function);
+        JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(edge, jsonOutputOrder);
+        if (existing != null && existing != jsonOutputOrder) {
+            throw new IllegalArgumentException("Link " + edge + " added with JSON output order " + existing + " and " + jsonOutputOrder);
+        }
+        return add(upstreamFunction, transformType, function);
+    }
+
+    /** Whether the {@code JSON} output of the link from {@code upstreamFunction} (null for a starting function) to {@code function} is sorted. */
+    boolean isSortJsonPropertiesAlphabetically(Class<?> upstreamFunction, Class<?> function) {
+        JsonOutputOrder order = edgeJsonOutputOrders.get(new Edge(upstreamFunction, function));
+        return order == null ? isSortJsonPropertiesAlphabetically() : order == JsonOutputOrder.ALPHABETICAL;
+    }
+
+    /** The links added with their own {@link JsonOutputOrder}. */
+    Set<Edge> getJsonOutputOrderLinks() {
+        return ImmutableSet.copyOf(edgeJsonOutputOrders.keySet());
     }
 
     /**
@@ -251,40 +278,30 @@ public class PipelineTreeConfig {
     }
 
     /**
-     * Overrides {@link #withSortJsonPropertiesAlphabetically(boolean)} for one function whose output is a
-     * {@code JSON} projection, for example to keep a projection in declaration order while reports are sorted.
-     * Writing the test packs fails if {@code function} is not in the tree or its output is not a {@code JSON}
-     * projection, since the override would otherwise have no effect.
-     */
-    public PipelineTreeConfig withSortJsonPropertiesAlphabetically(Class<? extends RosettaFunction> function,
-                                                                   boolean sortJsonPropertiesAlphabetically) {
-        sortJsonPropertiesAlphabeticallyByFunction.put(Objects.requireNonNull(function, "function"), sortJsonPropertiesAlphabetically);
-        return this;
-    }
-
-    /** Whether {@code function}'s {@code JSON} output is sorted: its override if it has one, else the tree's setting. */
-    public boolean isSortJsonPropertiesAlphabetically(Class<?> function) {
-        Boolean override = sortJsonPropertiesAlphabeticallyByFunction.get(function);
-        return override != null ? override : isSortJsonPropertiesAlphabetically();
-    }
-
-    /** The functions given their own setting with {@link #withSortJsonPropertiesAlphabetically(Class, boolean)}. */
-    public Set<Class<? extends RosettaFunction>> getSortJsonPropertiesAlphabeticallyOverrides() {
-        return ImmutableSet.copyOf(sortJsonPropertiesAlphabeticallyByFunction.keySet());
-    }
-
-    /**
      * A link in the tree: the upstream function (null for a starting function) and the function that reads its output.
-     * Test pack filters are keyed by link, so two links are equal when both functions are.
+     * Test pack filters and JSON output orders are keyed by link, so two links are equal when both functions are.
      */
-    private static final class Edge {
+    static final class Edge {
 
-        private final Class<? extends RosettaFunction> upstreamFunction;
-        private final Class<? extends RosettaFunction> function;
+        private final Class<?> upstreamFunction;
+        private final Class<?> function;
 
-        private Edge(Class<? extends RosettaFunction> upstreamFunction, Class<? extends RosettaFunction> function) {
+        private Edge(Class<?> upstreamFunction, Class<?> function) {
             this.upstreamFunction = upstreamFunction;
             this.function = function;
+        }
+
+        Class<?> getUpstreamFunction() {
+            return upstreamFunction;
+        }
+
+        Class<?> getFunction() {
+            return function;
+        }
+
+        @Override
+        public String toString() {
+            return (upstreamFunction == null ? "(start)" : upstreamFunction.getName()) + " -> " + function.getName();
         }
 
         @Override
