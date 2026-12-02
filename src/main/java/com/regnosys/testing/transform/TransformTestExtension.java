@@ -234,7 +234,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
             String upstreamFunction = m.getUpstreamPipelineId() == null ? null : functionByPipelineId.get(m.getUpstreamPipelineId());
             JsonOutputOrder linkOrder = upstreamFunction == null ? null : linkJsonOutputOrders.get(upstreamFunction);
             if (linkOrder != null) {
-                if (!defaultSerialisation.honoursJsonOutputOrder(funcType, m.getOutputSerialisation())) {
+                if (!defaultSerialisation.honoursJsonOutputOrder(outputFormat)) {
                     throw new IllegalArgumentException("JSON output order given for the link from " + upstreamFunction + " to "
                             + funcType.getName() + ", but its output is neither a JSON projection nor written by the legacy"
                             + " default JSON writer");

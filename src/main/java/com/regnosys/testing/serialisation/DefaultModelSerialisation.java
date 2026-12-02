@@ -120,8 +120,8 @@ public final class DefaultModelSerialisation {
      * own canonical field order — {@code RuneJsonAnnotationIntrospector} pins the meta properties
      * ({@code @key}, {@code @ref}, …) to the front of every {@code @RuneDataType} and leaves the domain
      * fields in declaration order — and alphabetising the remainder would reorder them away from that
-     * shape, and away from what the Rosetta runtime emits for the same pipeline. The flag is therefore
-     * ignored rather than applied, so a rune-json model always writes its natural order.
+     * shape, and away from what the Rosetta runtime emits for the same pipeline. {@code jsonOutputOrder} is
+     * therefore ignored rather than applied, so a rune-json model always writes its natural order.
      *
      * @param jsonOutputOrder the property order of the legacy mapper's output
      */
@@ -130,10 +130,7 @@ public final class DefaultModelSerialisation {
         if (runeJson) {
             return objectMapper.writerWithDefaultPrettyPrinter();
         }
-        ObjectMapper mapper = RosettaObjectMapper.getNewRosettaObjectMapper();
-        mapper.setConfig(mapper.getSerializationConfig()
-                .with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, jsonOutputOrder == JsonOutputOrder.ALPHABETICAL));
-        return mapper.writerWithDefaultPrettyPrinter();
+        return jsonOutputOrder.applyTo(RosettaObjectMapper.getNewRosettaObjectMapper()).writerWithDefaultPrettyPrinter();
     }
 
     /**
@@ -144,17 +141,21 @@ public final class DefaultModelSerialisation {
     @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
     public boolean honoursJsonOutputOrder(Class<?> function, PipelineModel.Serialisation outputSerialisation) {
         return honoursJsonOutputOrder(TransformSerializationResolver.output(function, outputSerialisation)
-                .map(TransformSerialization::getFormat), runeJson);
+                .map(TransformSerialization::getFormat));
     }
 
-    static boolean honoursJsonOutputOrder(Optional<SerializationFormat> projectionFormat, boolean runeJsonDefault) {
-        return projectionFormat.map(format -> format == SerializationFormat.JSON).orElse(!runeJsonDefault);
+    /** Whether output with {@code projectionFormat}, empty for the default writer, honours a {@link JsonOutputOrder}. */
+    public boolean honoursJsonOutputOrder(Optional<SerializationFormat> projectionFormat) {
+        return projectionFormat.map(format -> format == SerializationFormat.JSON).orElse(!runeJson);
     }
 
     /**
      * A pretty-printing {@link ObjectWriter} over {@link #getObjectMapper()}, which this sorts or unsorts in place
-     * on the legacy path; prefer {@link #createWriter(JsonOutputOrder)}.
+     * on the legacy path.
+     *
+     * @deprecated Use {@link #createWriter(JsonOutputOrder)}.
      */
+    @Deprecated
     public ObjectWriter createWriter(boolean sortJsonPropertiesAlphabetically) {
         if (!runeJson) {
             objectMapper.setConfig(objectMapper.getSerializationConfig()

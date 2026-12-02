@@ -155,6 +155,7 @@ class DefaultModelSerialisationTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void createWriterMatchesTheResolvedMapper() throws IOException {
         ClassLoader classLoader = configClassLoader("rune-config.yml", """
                 model:
@@ -218,12 +219,23 @@ class DefaultModelSerialisationTest {
     }
 
     @Test
-    void jsonOutputOrderIsHonouredByAJsonProjectionOrTheLegacyDefaultWriter() {
-        assertTrue(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.of(SerializationFormat.JSON), true));
-        assertTrue(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.empty(), false));
-        assertFalse(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.empty(), true));
-        assertFalse(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.of(SerializationFormat.RUNE_JSON), false));
-        assertFalse(DefaultModelSerialisation.honoursJsonOutputOrder(Optional.of(SerializationFormat.XML), false));
+    void jsonOutputOrderIsHonouredByAJsonProjectionOrTheLegacyDefaultWriter() throws IOException {
+        DefaultModelSerialisation legacy = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """));
+        DefaultModelSerialisation runeJson = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: RUNE_JSON
+                """));
+
+        assertTrue(runeJson.honoursJsonOutputOrder(Optional.of(SerializationFormat.JSON)));
+        assertTrue(legacy.honoursJsonOutputOrder(Optional.empty()));
+        assertFalse(runeJson.honoursJsonOutputOrder(Optional.empty()));
+        assertFalse(legacy.honoursJsonOutputOrder(Optional.of(SerializationFormat.RUNE_JSON)));
+        assertFalse(legacy.honoursJsonOutputOrder(Optional.of(SerializationFormat.XML)));
     }
 
     /**
@@ -234,6 +246,7 @@ class DefaultModelSerialisationTest {
      * serializer per type on first use, so flipping {@code MapperFeature} on a mapper that has already
      * written that type has no effect.
      */
+    @SuppressWarnings("deprecation")
     private boolean sortsPropertiesAlphabetically(ClassLoader classLoader, boolean sortJsonPropertiesAlphabetically)
             throws JsonProcessingException {
         ObjectWriter writer = DefaultModelSerialisation.resolve(classLoader).createWriter(sortJsonPropertiesAlphabetically);

@@ -32,6 +32,7 @@ import com.rosetta.model.lib.functions.RosettaFunction;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -174,7 +175,7 @@ public class PipelineTreeConfig {
 
     /** The links added with their own {@link JsonOutputOrder}. */
     Set<Edge> getJsonOutputOrderLinks() {
-        return ImmutableSet.copyOf(edgeJsonOutputOrders.keySet());
+        return Collections.unmodifiableSet(edgeJsonOutputOrders.keySet());
     }
 
     /**

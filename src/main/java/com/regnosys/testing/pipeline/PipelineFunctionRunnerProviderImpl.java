@@ -20,7 +20,6 @@ package com.regnosys.testing.pipeline;
  * ===============
  */
 
-import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.google.inject.Injector;
@@ -107,10 +106,7 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
                     if (serialization.getFormat() != SerializationFormat.JSON) {
                         return mapperFactory.createWriter(serialization, functionType);
                     }
-                    ObjectMapper mapper = mapperFactory.create(serialization, functionType);
-                    mapper.setConfig(mapper.getSerializationConfig()
-                            .with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, jsonOutputOrder == JsonOutputOrder.ALPHABETICAL));
-                    return mapper.writerWithDefaultPrettyPrinter();
+                    return jsonOutputOrder.applyTo(mapperFactory.create(serialization, functionType)).writerWithDefaultPrettyPrinter();
                 })
                 .orElse(defaultJsonObjectWriter);
     }

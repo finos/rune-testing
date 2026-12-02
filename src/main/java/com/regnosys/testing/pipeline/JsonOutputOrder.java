@@ -20,6 +20,9 @@ package com.regnosys.testing.pipeline;
  * ===============
  */
 
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * The property order of a function's {@code JSON} output. Output the model's default writer writes is
  * {@link #ALPHABETICAL} unless set with {@link PipelineTreeConfig#withDefaultJsonOutputOrder(JsonOutputOrder)} or
@@ -36,5 +39,11 @@ public enum JsonOutputOrder {
      * specify: it may differ between JDK versions or vendors. Prefer {@link #ALPHABETICAL} for expectation files
      * compared as text.
      */
-    NATURAL
+    NATURAL;
+
+    /** Sets {@code mapper} to write properties in this order, and returns it. */
+    public ObjectMapper applyTo(ObjectMapper mapper) {
+        mapper.setConfig(mapper.getSerializationConfig().with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, this == ALPHABETICAL));
+        return mapper;
+    }
 }
