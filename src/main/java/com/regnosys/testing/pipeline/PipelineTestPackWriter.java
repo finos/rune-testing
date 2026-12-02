@@ -130,7 +130,7 @@ public class PipelineTestPackWriter {
 
         LOGGER.debug("Starting test pack Generation");
         ObjectWriter configObjectWriter = ObjectMapperGenerator.createWriterMapper().writerWithDefaultPrettyPrinter();
-        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(config.isSortJsonPropertiesAlphabetically());
+        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(config.getDefaultJsonOutputOrder() == JsonOutputOrder.ALPHABETICAL);
 
         Path resourcesPath = config.getWritePath();
 
@@ -288,7 +288,7 @@ public class PipelineTestPackWriter {
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
                 jsonObjectWriter,
-                config.isSortJsonPropertiesAlphabetically(upstreamFunction(pipelineNode), pipelineNode.getFunction()),
+                config.getJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction()) == JsonOutputOrder.ALPHABETICAL,
                 outputXsdValidator);
     }
 

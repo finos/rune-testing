@@ -58,7 +58,7 @@ public class PipelineTreeConfig {
     private ImmutableMap<Class<?>, String> xmlSchemaMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> inputSerialisationFormatMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> outputSerialisationFormatMap;
-    private Boolean sortJsonPropertiesAlphabetically;
+    private JsonOutputOrder defaultJsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
     private PipelineTestPackFilter pipelineTestPackFilter;
     private boolean strictUniqueIds;
     private Path writePath;
@@ -140,8 +140,8 @@ public class PipelineTreeConfig {
 
     /**
      * Sets the property order of the {@code JSON} projection output of the link added by the preceding
-     * {@code starting} or {@code add} call, instead of the tree's {@link #withSortJsonPropertiesAlphabetically(boolean)}
-     * setting:
+     * {@code starting} or {@code add} call, instead of the tree's
+     * {@link #withDefaultJsonOutputOrder(JsonOutputOrder)}:
      * <pre>{@code .add(upstream, TransformType.PROJECTION, projection).withJsonOutputOrder(JsonOutputOrder.NATURAL)}</pre>
      * Writing the test packs fails if the link is not in the tree or its function does not write a {@code JSON}
      * projection.
@@ -161,10 +161,9 @@ public class PipelineTreeConfig {
         return this;
     }
 
-    /** Whether the {@code JSON} output of the link from {@code upstreamFunction} (null for a starting function) to {@code function} is sorted. */
-    boolean isSortJsonPropertiesAlphabetically(Class<?> upstreamFunction, Class<?> function) {
-        JsonOutputOrder order = edgeJsonOutputOrders.get(new Edge(upstreamFunction, function));
-        return order == null ? isSortJsonPropertiesAlphabetically() : order == JsonOutputOrder.ALPHABETICAL;
+    /** The {@code JSON} output order of the link from {@code upstreamFunction} (null for a starting function) to {@code function}. */
+    JsonOutputOrder getJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
+        return edgeJsonOutputOrders.getOrDefault(new Edge(upstreamFunction, function), defaultJsonOutputOrder);
     }
 
     /** The links added with their own {@link JsonOutputOrder}. */
@@ -279,13 +278,29 @@ public class PipelineTreeConfig {
         return transformFunctions.stream().map(TransformFunction::getTransformType).findFirst().orElse(null);
     }
 
-    public PipelineTreeConfig withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        this.sortJsonPropertiesAlphabetically = sortJsonPropertiesAlphabetically;
+    /**
+     * Sets the property order of every {@code JSON} output in the tree, {@link JsonOutputOrder#ALPHABETICAL} unless set,
+     * except on links given their own with {@link #withJsonOutputOrder(JsonOutputOrder)}.
+     */
+    public PipelineTreeConfig withDefaultJsonOutputOrder(JsonOutputOrder defaultJsonOutputOrder) {
+        this.defaultJsonOutputOrder = Objects.requireNonNull(defaultJsonOutputOrder, "defaultJsonOutputOrder");
         return this;
     }
 
+    public JsonOutputOrder getDefaultJsonOutputOrder() {
+        return defaultJsonOutputOrder;
+    }
+
+    /** @deprecated Use {@link #withDefaultJsonOutputOrder(JsonOutputOrder)}. */
+    @Deprecated
+    public PipelineTreeConfig withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
+        return withDefaultJsonOutputOrder(sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL);
+    }
+
+    /** @deprecated Use {@link #getDefaultJsonOutputOrder()}. */
+    @Deprecated
     public boolean isSortJsonPropertiesAlphabetically() {
-        return Optional.ofNullable(sortJsonPropertiesAlphabetically).orElse(true);
+        return defaultJsonOutputOrder == JsonOutputOrder.ALPHABETICAL;
     }
 
     /**

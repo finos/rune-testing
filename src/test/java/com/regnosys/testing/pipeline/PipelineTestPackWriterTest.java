@@ -251,7 +251,7 @@ public class PipelineTestPackWriterTest {
                 .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
                 .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
                 .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.JSON))
-                .withSortJsonPropertiesAlphabetically(true)
+                .withDefaultJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
                 .strictUniqueIds()
                 .withWritePath(tempDir);
         writer.writeTestPacks(chain);

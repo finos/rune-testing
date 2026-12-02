@@ -35,6 +35,7 @@ import com.regnosys.rosetta.common.util.LineEndings;
 import com.regnosys.rosetta.common.transform.TestPackUtils;
 import com.regnosys.rosetta.common.util.UrlUtils;
 import com.regnosys.testing.TestingExpectationUtil;
+import com.regnosys.testing.pipeline.JsonOutputOrder;
 import com.regnosys.testing.pipeline.PipelineFunctionResult;
 import com.regnosys.testing.pipeline.PipelineFunctionRunner;
 import com.regnosys.testing.pipeline.PipelineFunctionRunnerProvider;
@@ -85,8 +86,8 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     // defaultSerialisationFormat (rune-json or legacy), read from its rune-config.yml/rosetta-config.yml.
     private final DefaultModelSerialisation defaultSerialisation = DefaultModelSerialisation.resolve(this.getClass().getClassLoader());
     private final ObjectMapper defaultJsonObjectMapper = defaultSerialisation.getObjectMapper();
-    private boolean sortJsonPropertiesAlphabetically = true;
-    private ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(sortJsonPropertiesAlphabetically);
+    private JsonOutputOrder jsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
+    private ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(true);
     private Validator outputXsdValidator;
     private boolean includeAllPipelinesForFunction;
 
@@ -110,10 +111,17 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
         this.includeAllPipelinesForFunction = false;
     }
 
-    public TransformTestExtension<T> withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        this.sortJsonPropertiesAlphabetically = sortJsonPropertiesAlphabetically;
-        jsonObjectWriter = defaultSerialisation.createWriter(sortJsonPropertiesAlphabetically);
+    /** Sets the property order of the function's {@code JSON} output, {@link JsonOutputOrder#ALPHABETICAL} unless set. */
+    public TransformTestExtension<T> withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
+        this.jsonOutputOrder = Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
+        jsonObjectWriter = defaultSerialisation.createWriter(jsonOutputOrder == JsonOutputOrder.ALPHABETICAL);
         return this;
+    }
+
+    /** @deprecated Use {@link #withJsonOutputOrder(JsonOutputOrder)}. */
+    @Deprecated
+    public TransformTestExtension<T> withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
+        return withJsonOutputOrder(sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL);
     }
 
     public TransformTestExtension<T> withSchemaValidation(URL outputXsdSchema) {
@@ -154,7 +162,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                     m.getOutputSerialisation(),
                     defaultJsonObjectMapper,
                     jsonObjectWriter,
-                    sortJsonPropertiesAlphabetically,
+                    jsonOutputOrder == JsonOutputOrder.ALPHABETICAL,
                     outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);
         });
