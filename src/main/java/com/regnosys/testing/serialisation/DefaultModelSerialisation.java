@@ -158,8 +158,7 @@ public final class DefaultModelSerialisation {
     @Deprecated
     public ObjectWriter createWriter(boolean sortJsonPropertiesAlphabetically) {
         if (!runeJson) {
-            objectMapper.setConfig(objectMapper.getSerializationConfig()
-                    .with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, sortJsonPropertiesAlphabetically));
+            (sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL).applyTo(objectMapper);
             objectMapper.setConfig(objectMapper.getDeserializationConfig()
                     .with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, sortJsonPropertiesAlphabetically));
         }

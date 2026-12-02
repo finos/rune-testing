@@ -23,14 +23,36 @@ package com.regnosys.testing.pipeline;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.google.inject.ImplementedBy;
+import com.regnosys.rosetta.common.serialisation.TransformSerializationResolver;
 import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.regnosys.rosetta.common.transform.TransformType;
 import com.rosetta.model.lib.RosettaModelObject;
+import com.rosetta.model.lib.transform.SerializationFormat;
 
 import javax.xml.validation.Validator;
+import java.util.Objects;
 
 @ImplementedBy(PipelineFunctionRunnerProviderImpl.class)
 public interface PipelineFunctionRunnerProvider {
+
+    /**
+     * Creates the runner that runs {@code functionType} on a sample and serialises its output, with {@code JSON}
+     * projection output in {@link JsonOutputOrder#NATURAL} order. Callers use
+     * {@link #create(TransformType, Class, Class, PipelineModel.Serialisation, PipelineModel.Serialisation, ObjectMapper,
+     * ObjectWriter, JsonOutputOrder, Validator)}, which an implementation of this signature alone serves for every
+     * order but an {@link JsonOutputOrder#ALPHABETICAL} {@code JSON} projection.
+     *
+     * @param defaultJsonObjectWriter the output writer when neither the function's {@code @Projection} nor
+     *                                {@code outputSerialisation} names a format; the provider does not change it
+     */
+    PipelineFunctionRunner create(TransformType transformType,
+                                  Class<? extends RosettaModelObject> inputType,
+                                  Class<?> functionType,
+                                  PipelineModel.Serialisation inputSerialisation,
+                                  PipelineModel.Serialisation outputSerialisation,
+                                  ObjectMapper defaultJsonObjectMapper,
+                                  ObjectWriter defaultJsonObjectWriter,
+                                  Validator outputXsdValidator);
 
     /**
      * Creates the runner that runs {@code functionType} on a sample and serialises its output.
@@ -40,25 +62,11 @@ public interface PipelineFunctionRunnerProvider {
      * @param jsonOutputOrder the property order of the {@code JSON} output writer the provider builds from the
      *                        function's {@code @Projection} or {@code outputSerialisation}; writers for other formats
      *                        keep their own order
+     * @throws UnsupportedOperationException if this provider implements only the signature without an order and the
+     *                                       output is a {@code JSON} projection asked for in another order than
+     *                                       {@link JsonOutputOrder#NATURAL}
      */
-    PipelineFunctionRunner create(TransformType transformType,
-                                  Class<? extends RosettaModelObject> inputType,
-                                  Class<?> functionType,
-                                  PipelineModel.Serialisation inputSerialisation,
-                                  PipelineModel.Serialisation outputSerialisation,
-                                  ObjectMapper defaultJsonObjectMapper,
-                                  ObjectWriter defaultJsonObjectWriter,
-                                  JsonOutputOrder jsonOutputOrder,
-                                  Validator outputXsdValidator);
-
-    /**
-     * The signature released up to 11.147.0 and in 11.148.1. Its {@code JSON} projection output stays
-     * {@link JsonOutputOrder#NATURAL}, as it was then.
-     *
-     * @deprecated Use {@link #create(TransformType, Class, Class, PipelineModel.Serialisation, PipelineModel.Serialisation,
-     * ObjectMapper, ObjectWriter, JsonOutputOrder, Validator)}.
-     */
-    @Deprecated
+    @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
     default PipelineFunctionRunner create(TransformType transformType,
                                           Class<? extends RosettaModelObject> inputType,
                                           Class<?> functionType,
@@ -66,13 +74,22 @@ public interface PipelineFunctionRunnerProvider {
                                           PipelineModel.Serialisation outputSerialisation,
                                           ObjectMapper defaultJsonObjectMapper,
                                           ObjectWriter defaultJsonObjectWriter,
+                                          JsonOutputOrder jsonOutputOrder,
                                           Validator outputXsdValidator) {
+        Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
+        boolean jsonProjection = TransformSerializationResolver.output(functionType, outputSerialisation)
+                .map(serialization -> serialization.getFormat() == SerializationFormat.JSON)
+                .orElse(false);
+        if (jsonProjection && jsonOutputOrder != JsonOutputOrder.NATURAL) {
+            throw new UnsupportedOperationException(getClass().getName() + " implements only create without a JsonOutputOrder,"
+                    + " so it cannot write " + functionType.getName() + "'s JSON projection output in " + jsonOutputOrder + " order");
+        }
         return create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
-                defaultJsonObjectMapper, defaultJsonObjectWriter, JsonOutputOrder.NATURAL, outputXsdValidator);
+                defaultJsonObjectMapper, defaultJsonObjectWriter, outputXsdValidator);
     }
 
     /**
-     * The signature released in 11.147.1 and 11.148.0.
+     * The signature with a sort flag in place of a {@link JsonOutputOrder}.
      *
      * @deprecated Use {@link #create(TransformType, Class, Class, PipelineModel.Serialisation, PipelineModel.Serialisation,
      * ObjectMapper, ObjectWriter, JsonOutputOrder, Validator)}.

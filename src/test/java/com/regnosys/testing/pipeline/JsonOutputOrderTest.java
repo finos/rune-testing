@@ -88,7 +88,7 @@ class JsonOutputOrderTest {
                 .withDefaultJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
                 .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
 
-        assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
+        assertEquals(JsonOutputOrder.NATURAL, config.getProjectionJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
     }
 
     @Test
@@ -97,7 +97,7 @@ class JsonOutputOrderTest {
                 .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class).withJsonOutputOrder(JsonOutputOrder.NATURAL)
                 .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class).withJsonOutputOrder(JsonOutputOrder.NATURAL);
 
-        assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
+        assertEquals(JsonOutputOrder.NATURAL, config.getProjectionJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
     }
 
     @Test
@@ -117,8 +117,8 @@ class JsonOutputOrderTest {
                 .withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
                 .add(XmlProjectionFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
 
-        assertEquals(JsonOutputOrder.ALPHABETICAL, config.getJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
-        assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(XmlProjectionFunction.class, JsonProjectionFunction.class));
+        assertEquals(JsonOutputOrder.ALPHABETICAL, config.getProjectionJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
+        assertEquals(JsonOutputOrder.NATURAL, config.getProjectionJsonOutputOrder(XmlProjectionFunction.class, JsonProjectionFunction.class));
     }
 
     @Test
@@ -127,7 +127,7 @@ class JsonOutputOrderTest {
                 .starting(TransformType.PROJECTION, JsonProjectionFunction.class)
                 .withJsonOutputOrder(JsonOutputOrder.NATURAL);
 
-        assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(null, JsonProjectionFunction.class));
+        assertEquals(JsonOutputOrder.NATURAL, config.getProjectionJsonOutputOrder(null, JsonProjectionFunction.class));
     }
 
     @Test
@@ -145,6 +145,7 @@ class JsonOutputOrderTest {
 
         assertEquals(JsonOutputOrder.ALPHABETICAL, sorted.getDefaultJsonOutputOrder());
         assertEquals(JsonOutputOrder.NATURAL, unsorted.getDefaultJsonOutputOrder());
+        assertTrue(sorted.isSortJsonPropertiesAlphabetically());
         assertFalse(unsorted.isSortJsonPropertiesAlphabetically());
     }
 }

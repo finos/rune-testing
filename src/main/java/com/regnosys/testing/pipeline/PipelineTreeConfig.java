@@ -60,6 +60,9 @@ public class PipelineTreeConfig {
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> inputSerialisationFormatMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> outputSerialisationFormatMap;
     private JsonOutputOrder defaultJsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
+    // Whether withDefaultJsonOutputOrder set it, so writing the test packs checks it applies; the deprecated
+    // withSortJsonPropertiesAlphabetically never failed and still does not
+    private boolean defaultJsonOutputOrderSet;
     private PipelineTestPackFilter pipelineTestPackFilter;
     private boolean strictUniqueIds;
     private Path writePath;
@@ -164,7 +167,7 @@ public class PipelineTreeConfig {
     }
 
     /** The {@code JSON} projection order of the link from {@code upstreamFunction} (null for a starting function) to {@code function}. */
-    JsonOutputOrder getJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
+    JsonOutputOrder getProjectionJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
         return edgeJsonOutputOrders.getOrDefault(new Edge(upstreamFunction, function), JsonOutputOrder.NATURAL);
     }
 
@@ -288,11 +291,17 @@ public class PipelineTreeConfig {
     /**
      * Sets the property order of the {@code JSON} output the model's default writer writes, for functions with no
      * {@code @Projection} format, {@link JsonOutputOrder#ALPHABETICAL} unless set, except on links given their own with
-     * {@link #withJsonOutputOrder(JsonOutputOrder)}. It does not reach a {@code JSON} projection.
+     * {@link #withJsonOutputOrder(JsonOutputOrder)}. It does not reach a {@code JSON} projection. Writing the test
+     * packs fails if the model's default writer is rune-json, which keeps its own order.
      */
     public PipelineTreeConfig withDefaultJsonOutputOrder(JsonOutputOrder defaultJsonOutputOrder) {
         this.defaultJsonOutputOrder = Objects.requireNonNull(defaultJsonOutputOrder, "defaultJsonOutputOrder");
+        this.defaultJsonOutputOrderSet = true;
         return this;
+    }
+
+    boolean isDefaultJsonOutputOrderSet() {
+        return defaultJsonOutputOrderSet;
     }
 
     public JsonOutputOrder getDefaultJsonOutputOrder() {
@@ -302,7 +311,8 @@ public class PipelineTreeConfig {
     /** @deprecated Use {@link #withDefaultJsonOutputOrder(JsonOutputOrder)}. */
     @Deprecated
     public PipelineTreeConfig withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        return withDefaultJsonOutputOrder(sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL);
+        this.defaultJsonOutputOrder = sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
+        return this;
     }
 
     /** @deprecated Use {@link #getDefaultJsonOutputOrder()}. */
@@ -315,32 +325,11 @@ public class PipelineTreeConfig {
      * A link in the tree: the upstream function (null for a starting function) and the function that reads its output.
      * Test pack filters and JSON output orders are keyed by link, so two links are equal when both functions are.
      */
-    static final class Edge {
-
-        private final Class<?> upstreamFunction;
-        private final Class<?> function;
-
-        Edge(Class<?> upstreamFunction, Class<?> function) {
-            this.upstreamFunction = upstreamFunction;
-            this.function = function;
-        }
+    record Edge(Class<?> upstreamFunction, Class<?> function) {
 
         @Override
         public String toString() {
             return (upstreamFunction == null ? "(start)" : upstreamFunction.getName()) + " -> " + function.getName();
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (!(o instanceof Edge)) return false;
-            Edge edge = (Edge) o;
-            return Objects.equals(upstreamFunction, edge.upstreamFunction) && Objects.equals(function, edge.function);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(upstreamFunction, function);
         }
     }
 

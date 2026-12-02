@@ -235,18 +235,17 @@ public class PipelineTestPackWriterTest {
         Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
         Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
 
-        List<String> sortByFunction = Collections.synchronizedList(new ArrayList<>());
-        PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+        List<String> orderByFunction = Collections.synchronizedList(new ArrayList<>());
+        PipelineFunctionRunnerProvider recordingProvider = new OrderedPipelineFunctionRunnerProvider((transformType, inputType, functionType, inputSerialisation, outputSerialisation,
                                                             jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator) -> {
-            sortByFunction.add(functionType.getSimpleName() + "=" + jsonOutputOrder);
+            orderByFunction.add(functionType.getSimpleName() + "=" + jsonOutputOrder);
             return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
                     jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator);
-        };
+        });
         PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
 
         // Middle runs under two upstreams; only its link from Start is alphabetical, and the tree default does not
-        // reach projections. Mapping the output type to JSON makes
-        // every function a JSON projection.
+        // reach projections. Mapping the output type to JSON makes every function a JSON projection.
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
                 .add(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
@@ -259,7 +258,7 @@ public class PipelineTestPackWriterTest {
         writer.writeTestPacks(chain);
 
         assertEquals(List.of("Middle=ALPHABETICAL", "Middle=NATURAL", "MiddleA=NATURAL", "Start=NATURAL"),
-                sortByFunction.stream().sorted().collect(Collectors.toList()));
+                orderByFunction.stream().sorted().collect(Collectors.toList()));
     }
 
     @Test
@@ -295,13 +294,13 @@ public class PipelineTestPackWriterTest {
         Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
         Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
 
-        List<String> sortByFunction = Collections.synchronizedList(new ArrayList<>());
-        PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+        List<String> sortingByFunction = Collections.synchronizedList(new ArrayList<>());
+        PipelineFunctionRunnerProvider recordingProvider = new OrderedPipelineFunctionRunnerProvider((transformType, inputType, functionType, inputSerialisation, outputSerialisation,
                                                             jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator) -> {
-            sortByFunction.add(functionType.getSimpleName() + "=" + jsonObjectWriter.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
+            sortingByFunction.add(functionType.getSimpleName() + "=" + jsonObjectWriter.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
             return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
                     jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator);
-        };
+        });
         PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
 
         // No function has a projection format, so each is written by the default writer; Middle runs under two
@@ -316,7 +315,7 @@ public class PipelineTestPackWriterTest {
         writer.writeTestPacks(chain);
 
         assertEquals(List.of("Middle=false", "Middle=true", "MiddleA=true", "Start=true"),
-                sortByFunction.stream().sorted().collect(Collectors.toList()));
+                sortingByFunction.stream().sorted().collect(Collectors.toList()));
     }
 
     @Test

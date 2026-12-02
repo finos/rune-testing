@@ -290,15 +290,19 @@ public class PipelineTestPackWriter {
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
                 jsonObjectWriters.get(config.getDefaultWriterJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction())),
-                config.getJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction()),
+                config.getProjectionJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction()),
                 outputXsdValidator);
     }
 
     /**
-     * Fails if a link added with its own {@link JsonOutputOrder} is not in the tree, or the writer of its output does
-     * not honour an order, so it would have no effect.
+     * Fails if an order set on the tree would have no effect: the default order where the model's default writer is
+     * rune-json, or a link order where the link is not in the tree or the writer of its output does not honour one.
      */
     void checkJsonOutputOrdersApply(PipelineTree pipelineTree, PipelineTreeConfig config) {
+        if (config.isDefaultJsonOutputOrderSet() && !defaultSerialisation.honoursJsonOutputOrder(Optional.empty())) {
+            throw new IllegalArgumentException("Default JSON output order given, but the model's default writer is rune-json,"
+                    + " which keeps its own order");
+        }
         Set<PipelineTreeConfig.Edge> unchecked = new HashSet<>(config.getJsonOutputOrderLinks());
         if (unchecked.isEmpty()) {
             return;

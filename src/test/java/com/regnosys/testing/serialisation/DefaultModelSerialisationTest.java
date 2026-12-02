@@ -198,6 +198,9 @@ class DefaultModelSerialisationTest {
         // Alphabetising here would move regenerated expectations away from both, so the flag is ignored.
         assertFalse(sortsPropertiesAlphabetically(classLoader, true));
         assertFalse(sortsPropertiesAlphabetically(classLoader, false));
+        String written = DefaultModelSerialisation.resolve(classLoader).createWriter(JsonOutputOrder.ALPHABETICAL)
+                .writeValueAsString(new UnsortedBean());
+        assertTrue(written.indexOf("\"zulu\"") < written.indexOf("\"alpha\""), written);
     }
 
     @Test

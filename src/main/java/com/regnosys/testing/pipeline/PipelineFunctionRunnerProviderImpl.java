@@ -38,6 +38,7 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.inject.Inject;
 import javax.xml.validation.Validator;
+import java.util.Objects;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.function.Function;
@@ -60,6 +61,19 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
     private final TransformMapperFactory mapperFactory = new ClasspathTransformMapperFactory();
 
     @Override
+    public PipelineFunctionRunner create(TransformType transformType,
+                                         Class<? extends RosettaModelObject> inputType,
+                                         Class<?> functionType,
+                                         PipelineModel.Serialisation inputSerialisation,
+                                         PipelineModel.Serialisation outputSerialisation,
+                                         ObjectMapper defaultJsonObjectMapper,
+                                         ObjectWriter defaultJsonObjectWriter,
+                                         Validator outputXsdValidator) {
+        return create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                defaultJsonObjectMapper, defaultJsonObjectWriter, JsonOutputOrder.NATURAL, outputXsdValidator);
+    }
+
+    @Override
     @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
     public PipelineFunctionRunner create(TransformType transformType,
                                          Class<? extends RosettaModelObject> inputType,
@@ -74,6 +88,7 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
         // truth), falling back to the deprecated pipeline serialisation for models generated before
         // transform annotations existed, and finally to the default JSON mapper/writer. Construction —
         // including the CSV_LABELLED @RuneLabelProvider resolution — happens in the mapper factory.
+        Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
         ObjectMapper inputObjectMapper = TransformSerializationResolver.input(functionType, inputSerialisation)
                 .map(serialization -> mapperFactory.create(serialization, functionType))
                 .orElse(defaultJsonObjectMapper);

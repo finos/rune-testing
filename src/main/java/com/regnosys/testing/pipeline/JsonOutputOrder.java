@@ -41,7 +41,10 @@ public enum JsonOutputOrder {
      */
     NATURAL;
 
-    /** Sets {@code mapper} to write properties in this order, and returns it. */
+    /**
+     * Sets {@code mapper} to write properties in this order, and returns it. Call it before the mapper writes anything:
+     * a mapper caches each type's property order the first time it writes that type, and keeps it.
+     */
     public ObjectMapper applyTo(ObjectMapper mapper) {
         mapper.setConfig(mapper.getSerializationConfig().with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, this == ALPHABETICAL));
         return mapper;

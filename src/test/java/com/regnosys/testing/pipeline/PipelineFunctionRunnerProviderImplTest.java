@@ -31,6 +31,7 @@ import com.rosetta.model.lib.transform.SerializationFormat;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PipelineFunctionRunnerProviderImplTest {
@@ -88,6 +89,7 @@ class PipelineFunctionRunnerProviderImplTest {
     void xmlProjectionOutputIsNotSortedWhenSortingIsRequested() {
         ObjectWriter writer = provider.createOutputWriter(XmlProjectionFunction.class, null, defaultWriter, JsonOutputOrder.ALPHABETICAL);
 
+        assertNotSame(defaultWriter, writer);
         assertFalse(writer.getConfig().isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
     }
 }
