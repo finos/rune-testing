@@ -85,7 +85,8 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     // defaultSerialisationFormat (rune-json or legacy), read from its rune-config.yml/rosetta-config.yml.
     private final DefaultModelSerialisation defaultSerialisation = DefaultModelSerialisation.resolve(this.getClass().getClassLoader());
     private final ObjectMapper defaultJsonObjectMapper = defaultSerialisation.getObjectMapper();
-    private ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(true);
+    private boolean sortJsonPropertiesAlphabetically = true;
+    private ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(sortJsonPropertiesAlphabetically);
     private Validator outputXsdValidator;
     private boolean includeAllPipelinesForFunction;
 
@@ -110,6 +111,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     }
 
     public TransformTestExtension<T> withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
+        this.sortJsonPropertiesAlphabetically = sortJsonPropertiesAlphabetically;
         jsonObjectWriter = defaultSerialisation.createWriter(sortJsonPropertiesAlphabetically);
         return this;
     }
@@ -152,6 +154,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                     m.getOutputSerialisation(),
                     defaultJsonObjectMapper,
                     jsonObjectWriter,
+                    sortJsonPropertiesAlphabetically,
                     outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);
         });
