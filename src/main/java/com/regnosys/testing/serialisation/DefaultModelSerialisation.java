@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
+import com.regnosys.testing.pipeline.JsonOutputOrder;
 import com.regnosys.rosetta.config.RuneConfigurationService;
 import com.regnosys.rosetta.config.file.RuneConfigurationFileProvider;
 import com.rosetta.model.lib.transform.SerializationFormat;
@@ -110,15 +111,20 @@ public final class DefaultModelSerialisation {
     /**
      * A pretty-printing {@link ObjectWriter} over {@link #getObjectMapper()}.
      * <p>
-     * {@code sortJsonPropertiesAlphabetically} is honoured on the legacy path only. Rune-json defines its
+     * {@code jsonOutputOrder} is honoured on the legacy path only. Rune-json defines its
      * own canonical field order — {@code RuneJsonAnnotationIntrospector} pins the meta properties
      * ({@code @key}, {@code @ref}, …) to the front of every {@code @RuneDataType} and leaves the domain
      * fields in declaration order — and alphabetising the remainder would reorder them away from that
      * shape, and away from what the Rosetta runtime emits for the same pipeline. The flag is therefore
      * ignored rather than applied, so a rune-json model always writes its natural order.
      *
-     * @param sortJsonPropertiesAlphabetically whether the legacy mapper sorts properties alphabetically
+     * @param jsonOutputOrder the property order of the legacy mapper's output
      */
+    public ObjectWriter createWriter(JsonOutputOrder jsonOutputOrder) {
+        return createWriter(jsonOutputOrder == JsonOutputOrder.ALPHABETICAL);
+    }
+
+    /** {@link #createWriter(JsonOutputOrder)}, with {@code true} for {@link JsonOutputOrder#ALPHABETICAL}. */
     public ObjectWriter createWriter(boolean sortJsonPropertiesAlphabetically) {
         if (!runeJson) {
             objectMapper.setConfig(objectMapper.getSerializationConfig()

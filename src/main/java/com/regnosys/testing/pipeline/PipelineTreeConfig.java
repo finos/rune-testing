@@ -312,17 +312,9 @@ public class PipelineTreeConfig {
         private final Class<?> upstreamFunction;
         private final Class<?> function;
 
-        private Edge(Class<?> upstreamFunction, Class<?> function) {
+        Edge(Class<?> upstreamFunction, Class<?> function) {
             this.upstreamFunction = upstreamFunction;
             this.function = function;
-        }
-
-        Class<?> getUpstreamFunction() {
-            return upstreamFunction;
-        }
-
-        Class<?> getFunction() {
-            return function;
         }
 
         @Override

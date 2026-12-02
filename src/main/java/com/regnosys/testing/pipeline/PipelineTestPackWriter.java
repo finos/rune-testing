@@ -130,7 +130,7 @@ public class PipelineTestPackWriter {
 
         LOGGER.debug("Starting test pack Generation");
         ObjectWriter configObjectWriter = ObjectMapperGenerator.createWriterMapper().writerWithDefaultPrettyPrinter();
-        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(config.getDefaultJsonOutputOrder() == JsonOutputOrder.ALPHABETICAL);
+        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(config.getDefaultJsonOutputOrder());
 
         Path resourcesPath = config.getWritePath();
 
@@ -302,18 +302,14 @@ public class PipelineTestPackWriter {
             return;
         }
         for (PipelineNode node : pipelineTree.getNodeList()) {
-            PipelineTreeConfig.Edge link = unchecked.stream()
-                    .filter(edge -> edge.getFunction() == node.getFunction() && edge.getUpstreamFunction() == upstreamFunction(node))
-                    .findFirst()
-                    .orElse(null);
-            if (link == null) {
+            PipelineTreeConfig.Edge link = new PipelineTreeConfig.Edge(upstreamFunction(node), node.getFunction());
+            if (!unchecked.remove(link)) {
                 continue;
             }
             PipelineModel pipeline = pipelineModelBuilder.build(node, config);
             if (!writesJsonProjection(node.getFunction(), pipeline.getOutputSerialisation())) {
                 throw new IllegalArgumentException("JSON output order given for " + link + ", but its output is not a JSON projection");
             }
-            unchecked.remove(link);
         }
         if (!unchecked.isEmpty()) {
             throw new IllegalArgumentException("JSON output order given for links not in the pipeline tree: "

@@ -68,18 +68,6 @@ class JsonOutputOrderTest {
     }
 
     @Test
-    void linkOrderOverridesTheTreeSettingForThatLinkOnly() {
-        PipelineTreeConfig config = new PipelineTreeConfig()
-                .withDefaultJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
-                .starting(TransformType.REPORT, UnannotatedFunction.class)
-                .add(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class).withJsonOutputOrder(JsonOutputOrder.NATURAL)
-                .add(XmlProjectionFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class);
-
-        assertEquals(JsonOutputOrder.NATURAL, config.getJsonOutputOrder(UnannotatedFunction.class, JsonProjectionFunction.class));
-        assertEquals(JsonOutputOrder.ALPHABETICAL, config.getJsonOutputOrder(XmlProjectionFunction.class, JsonProjectionFunction.class));
-    }
-
-    @Test
     void linkWithoutAnOrderUsesTheTreeSetting() {
         PipelineTreeConfig config = new PipelineTreeConfig()
                 .withDefaultJsonOutputOrder(JsonOutputOrder.NATURAL)

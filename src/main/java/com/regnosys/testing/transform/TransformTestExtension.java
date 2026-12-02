@@ -97,7 +97,6 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     private boolean jsonOutputOrderSet;
     // Keyed by upstream function class name, as a PipelineModel names its function
     private final Map<String, JsonOutputOrder> linkJsonOutputOrders = new HashMap<>();
-    private ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(true);
     private Validator outputXsdValidator;
     private boolean includeAllPipelinesForFunction;
 
@@ -165,7 +164,6 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
 
     private void setJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
         this.jsonOutputOrder = Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
-        jsonObjectWriter = defaultSerialisation.createWriter(jsonOutputOrder == JsonOutputOrder.ALPHABETICAL);
     }
 
     public TransformTestExtension<T> withSchemaValidation(URL outputXsdSchema) {
@@ -196,6 +194,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                 getPipelineModels(allPipelineModels, funcType.getName()) :
                 Collections.singletonList(getPipelineModel(allPipelineModels, funcType.getName(), modelId));
         Map<String, JsonOutputOrder> pipelineIdJsonOutputOrders = jsonOutputOrders(allPipelineModels, functionPipelineModels);
+        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(jsonOutputOrder);
         functionPipelineModels.forEach(m -> {
             @SuppressWarnings("unchecked")
             Class<? extends RosettaModelObject> inputType = (Class<? extends RosettaModelObject>) toClass(classLoader, m.getTransform().getInputType());
