@@ -25,7 +25,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
 import com.regnosys.testing.CompiledCode;
 import com.regnosys.testing.ModelHelper;
+import com.rosetta.model.metafields.MetaFields;
 import jakarta.inject.Inject;
+import org.finos.rune.mapper.RuneJsonObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +36,7 @@ import java.util.Iterator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class RuneDeclarationOrderModuleTest {
 
@@ -81,6 +84,20 @@ class RuneDeclarationOrderModuleTest {
         ObjectMapper mapper = JsonOutputOrder.ALPHABETICAL.applyTo(JsonOutputOrder.NATURAL.applyTo(RosettaObjectMapper.getNewRosettaObjectMapper()));
 
         assertEquals(List.of("AARDVARK", "ALPHA", "BETA", "MID", "ZETA"), fieldNames(write(mapper)));
+    }
+
+    @Test
+    void naturalKeepsJacksonsOrderForATypeWhoseProcessDoesNotNameEveryProperty() throws Exception {
+        // MetaFields.process visits "location" for the property JSON calls "scopedLocation", and never visits "address"
+        MetaFields meta = MetaFields.builder().setScheme("s").setAddress("a").setScopedKey("k").setGlobalKey("g").build();
+
+        assertEquals(RosettaObjectMapper.getNewRosettaObjectMapper().writeValueAsString(meta),
+                JsonOutputOrder.NATURAL.applyTo(RosettaObjectMapper.getNewRosettaObjectMapper()).writeValueAsString(meta));
+    }
+
+    @Test
+    void applyingAnOrderToARuneJsonMapperFails() {
+        assertThrows(IllegalArgumentException.class, () -> JsonOutputOrder.NATURAL.applyTo(new RuneJsonObjectMapper()));
     }
 
     private JsonNode write(ObjectMapper mapper) throws Exception {

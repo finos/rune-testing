@@ -22,6 +22,7 @@ package com.regnosys.testing.pipeline;
 
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.finos.rune.mapper.RuneJsonObjectMapper;
 
 /**
  * The property order of a function's {@code JSON} output. Output the model's default writer writes is
@@ -34,16 +35,22 @@ public enum JsonOutputOrder {
     /** Properties sorted alphabetically. */
     ALPHABETICAL,
     /**
-     * A Rune type's properties in the order the type declares its attributes, inherited attributes first, then any it
-     * does not declare alphabetically. Other classes keep the order Jackson gives them.
+     * A Rune type's properties in the order the type declares its attributes, inherited attributes first. Other
+     * classes, and Rune types whose generated {@code process} does not name every property as JSON does, keep the order
+     * Jackson gives them.
      */
     NATURAL;
 
     /**
      * Sets {@code mapper} to write properties in this order, and returns it. Call it before the mapper writes anything:
      * a mapper caches each type's property order the first time it writes that type, and keeps it.
+     *
+     * @throws IllegalArgumentException if {@code mapper} is a rune-json mapper, which keeps its own order
      */
     public ObjectMapper applyTo(ObjectMapper mapper) {
+        if (mapper instanceof RuneJsonObjectMapper) {
+            throw new IllegalArgumentException("A rune-json mapper keeps its own property order: " + this + " cannot be applied to it");
+        }
         mapper.setConfig(mapper.getSerializationConfig().with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, this == ALPHABETICAL));
         if (this == NATURAL) {
             mapper.registerModule(new RuneDeclarationOrderModule());

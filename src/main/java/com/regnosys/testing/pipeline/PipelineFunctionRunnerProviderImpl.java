@@ -107,8 +107,7 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
      * serialisation, calls for, else {@code defaultJsonObjectWriter}.
      * <p>
      * A {@code JSON} writer sorts properties alphabetically exactly when {@code jsonOutputOrder} is
-     * {@link JsonOutputOrder#ALPHABETICAL}; otherwise in the unspecified order {@link JsonOutputOrder#NATURAL}
-     * describes. Every other format's writer comes from the mapper factory unchanged: rune-json has its own
+     * {@link JsonOutputOrder#ALPHABETICAL}; otherwise in the order {@link JsonOutputOrder#NATURAL} describes. Every other format's writer comes from the mapper factory unchanged: rune-json has its own
      * canonical order, and XML, CSV and FIX order is set by their configuration.
      */
     @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models

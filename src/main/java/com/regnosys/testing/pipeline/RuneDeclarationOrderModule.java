@@ -41,11 +41,12 @@ import java.util.List;
 
 /**
  * Writes the properties of a Rune type in the order the type declares its attributes, inherited attributes first,
- * as its generated {@code process} method visits them, then any it does not declare alphabetically. Without it,
- * Jackson orders a property whose generated field name differs from it ({@code iDN} for {@code IDN}) by Java
- * reflection on the getters, which changes between runs.
+ * as its generated {@code process} method visits them. Without it, Jackson orders a property whose generated field
+ * name differs from it ({@code iDN} for {@code IDN}) by Java reflection on the getters, which changes between runs.
  * <p>
- * It leaves classes that are not Rune types, and mappers that sort properties alphabetically, as they are.
+ * It leaves as they are mappers that sort properties alphabetically, classes that are not Rune types, and Rune types
+ * whose {@code process} does not visit every property under its JSON name, such as the hand-written
+ * {@code MetaFields}.
  */
 final class RuneDeclarationOrderModule extends SimpleModule {
 
@@ -58,20 +59,14 @@ final class RuneDeclarationOrderModule extends SimpleModule {
                     return beanProperties;
                 }
                 List<String> declared = declaredAttributeNames(beanDesc.getBeanClass());
-                if (declared.isEmpty()) {
+                if (!beanProperties.stream().allMatch(property -> declared.contains(property.getName()))) {
                     return beanProperties;
                 }
                 List<BeanPropertyWriter> ordered = new ArrayList<>(beanProperties);
-                ordered.sort(Comparator.comparingInt((BeanPropertyWriter property) -> rank(declared, property.getName()))
-                        .thenComparing(BeanPropertyWriter::getName));
+                ordered.sort(Comparator.comparingInt(property -> declared.indexOf(property.getName())));
                 return ordered;
             }
         });
-    }
-
-    private static int rank(List<String> declared, String propertyName) {
-        int index = declared.indexOf(propertyName);
-        return index < 0 ? Integer.MAX_VALUE : index;
     }
 
     /** The attribute names of the Rune type {@code beanClass} is or implements, in declaration order; empty for other classes. */

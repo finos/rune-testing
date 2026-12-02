@@ -154,19 +154,20 @@ public class PipelineTreeConfig {
      */
     public PipelineTreeConfig add(PipelineLink link) {
         Objects.requireNonNull(link, "link");
+        Edge edge = new Edge(link.getUpstreamFunction(), link.getFunction());
+        link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> {
+            JsonOutputOrder existing = edgeJsonOutputOrders.get(edge);
+            if (existing != null && existing != jsonOutputOrder) {
+                throw new IllegalArgumentException("Link " + edge + " given JSON output order " + existing + " and " + jsonOutputOrder);
+            }
+        });
         Predicate<String> testPackIdFilter = link.getTestPackIdFilter().orElse(ALL_TEST_PACKS);
         if (link.getUpstreamFunction() == null) {
             addStarting(link.getTransformType(), link.getFunction(), testPackIdFilter);
         } else {
             addLink(link.getUpstreamFunction(), link.getTransformType(), link.getFunction(), testPackIdFilter);
         }
-        Edge edge = new Edge(link.getUpstreamFunction(), link.getFunction());
-        link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> {
-            JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(edge, jsonOutputOrder);
-            if (existing != null && existing != jsonOutputOrder) {
-                throw new IllegalArgumentException("Link " + edge + " given JSON output order " + existing + " and " + jsonOutputOrder);
-            }
-        });
+        link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> edgeJsonOutputOrders.put(edge, jsonOutputOrder));
         return this;
     }
 

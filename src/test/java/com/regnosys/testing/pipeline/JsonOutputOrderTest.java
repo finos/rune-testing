@@ -101,6 +101,21 @@ class JsonOutputOrderTest {
     }
 
     @Test
+    void addingALinkAgainWithADifferentOrderLeavesItsFilterUnchanged() {
+        PipelineTreeConfig config = new PipelineTreeConfig()
+                .add(PipelineLink.of(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class)
+                        .withJsonOutputOrder(JsonOutputOrder.NATURAL)
+                        .withTestPackIdFilter(id -> id.equals("a")));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                config.add(PipelineLink.of(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class)
+                        .withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
+                        .withTestPackIdFilter(id -> id.equals("b"))));
+
+        assertFalse(config.getEdgeTestPackIdFilter(UnannotatedFunction.class, JsonProjectionFunction.class).test("b"));
+    }
+
+    @Test
     void addingALinkAgainWithADifferentOrderFails() {
         PipelineTreeConfig config = new PipelineTreeConfig()
                 .add(PipelineLink.of(UnannotatedFunction.class, TransformType.PROJECTION, JsonProjectionFunction.class).withJsonOutputOrder(JsonOutputOrder.NATURAL));
