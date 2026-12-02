@@ -23,6 +23,8 @@ package com.regnosys.testing.pipeline;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.google.common.collect.ImmutableMap;
+import com.regnosys.rosetta.common.transform.FunctionNameHelper;
 import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.regnosys.rosetta.common.transform.TestPackModel;
 import com.regnosys.rosetta.common.transform.TransformType;
@@ -39,6 +41,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.function.Predicate;
 
@@ -46,6 +50,7 @@ import static com.regnosys.testing.pipeline.PipelineFilter.equalsTo;
 import static com.regnosys.testing.pipeline.PipelineFilter.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PipelineTestPackWriterTest {
@@ -56,6 +61,18 @@ public class PipelineTestPackWriterTest {
 
     @Inject
     PipelineTestHelper helper;
+
+    @Inject
+    private PipelineTreeBuilder pipelineTreeBuilder;
+
+    @Inject
+    private PipelineModelBuilder pipelineModelBuilder;
+
+    @Inject
+    private PipelineFunctionRunnerProvider functionRunnerProvider;
+
+    @Inject
+    private FunctionNameHelper functionNameHelper;
 
     @BeforeEach
     void setUp() {
@@ -211,6 +228,59 @@ public class PipelineTestPackWriterTest {
 
         assertFileExists(tempDir, "regulatory-reporting/output/start/test-pack-1/sample-1-1.json");
         assertFileExists(tempDir, "enrich/output/start/middle/test-pack-1/sample-1-1.json");
+    }
+
+    @Test
+    void writeTestPacksGivesEachFunctionItsOwnSortSetting(@TempDir Path tempDir) throws Exception {
+        Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
+        Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
+
+        Map<String, Boolean> sortByFunction = new ConcurrentHashMap<>();
+        PipelineFunctionRunnerProvider recordingProvider = (transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                                                            jsonObjectMapper, jsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator) -> {
+            sortByFunction.put(functionType.getSimpleName(), sortJsonPropertiesAlphabetically);
+            return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                    jsonObjectMapper, jsonObjectWriter, sortJsonPropertiesAlphabetically, outputXsdValidator);
+        };
+        PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
+
+        // Mapping the functions' output type to JSON makes both of them JSON projections
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleClass())
+                .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.JSON))
+                .withSortJsonPropertiesAlphabetically(true)
+                .withSortJsonPropertiesAlphabetically(helper.middleClass(), false)
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+        writer.writeTestPacks(chain);
+
+        assertEquals(Map.of(helper.startClass().getSimpleName(), true, helper.middleClass().getSimpleName(), false), sortByFunction);
+    }
+
+    @Test
+    void writeTestPacksFailsWhenASortSettingNamesAFunctionNotInTheTree(@TempDir Path tempDir) {
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .withSortJsonPropertiesAlphabetically(helper.endClass(), false)
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> pipelineTestPackWriter.writeTestPacks(chain));
+        assertTrue(e.getMessage().contains("not in the pipeline tree"), e.getMessage());
+        assertTrue(e.getMessage().contains(helper.endClass().getName()), e.getMessage());
+    }
+
+    @Test
+    void writeTestPacksFailsWhenASortSettingNamesAFunctionWithoutJsonProjectionOutput(@TempDir Path tempDir) {
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .withSortJsonPropertiesAlphabetically(helper.startClass(), false)
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> pipelineTestPackWriter.writeTestPacks(chain));
+        assertTrue(e.getMessage().contains("not a JSON projection"), e.getMessage());
     }
 
     @Test

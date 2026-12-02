@@ -40,6 +40,8 @@ import com.regnosys.testing.reports.ObjectMapperGenerator;
 import com.regnosys.testing.serialisation.DefaultModelSerialisation;
 import com.regnosys.testing.validation.ValidationSummariser;
 import com.rosetta.model.lib.RosettaModelObject;
+import com.rosetta.model.lib.functions.RosettaFunction;
+import com.rosetta.model.lib.transform.SerializationFormat;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.w3c.dom.ls.LSResourceResolver;
@@ -134,6 +136,7 @@ public class PipelineTestPackWriter {
         Path resourcesPath = config.getWritePath();
 
         PipelineTree pipelineTree = pipelineTreeBuilder.createPipelineTree(config);
+        checkSortOverridesApply(pipelineTree, config);
 
         createCsvSampleFiles(resourcesPath, config.getCsvTestPackSourceFiles());
 
@@ -286,8 +289,44 @@ public class PipelineTestPackWriter {
                 pipeline.getOutputSerialisation(),
                 defaultJsonObjectMapper,
                 jsonObjectWriter,
-                config.isSortJsonPropertiesAlphabetically(),
+                config.isSortJsonPropertiesAlphabetically(functionType),
                 outputXsdValidator);
+    }
+
+    /**
+     * Fails if a function given its own sort setting is not in the tree, or does not write a {@code JSON}
+     * projection: only that writer is built per function, so the setting would have no effect.
+     */
+    void checkSortOverridesApply(PipelineTree pipelineTree, PipelineTreeConfig config) {
+        Set<Class<? extends RosettaFunction>> overrides = config.getSortJsonPropertiesAlphabeticallyOverrides();
+        if (overrides.isEmpty()) {
+            return;
+        }
+        Set<Class<? extends RosettaFunction>> unchecked = new HashSet<>(overrides);
+        for (PipelineNode node : pipelineTree.getNodeList()) {
+            Class<? extends RosettaFunction> function = node.getFunction();
+            if (!overrides.contains(function)) {
+                continue;
+            }
+            PipelineModel pipeline = pipelineModelBuilder.build(node, config);
+            if (!writesJsonProjection(function, pipeline.getOutputSerialisation())) {
+                throw new IllegalArgumentException("Sort setting given for " + function.getName()
+                        + ", but its output is not a JSON projection");
+            }
+            unchecked.remove(function);
+        }
+        if (!unchecked.isEmpty()) {
+            throw new IllegalArgumentException("Sort setting given for functions not in the pipeline tree: "
+                    + unchecked.stream().map(Class::getName).sorted().collect(Collectors.joining(", ")));
+        }
+    }
+
+    /** Whether {@code function}'s output is {@code JSON} named by its {@code @Projection} or the pipeline serialisation. */
+    @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
+    static boolean writesJsonProjection(Class<?> function, PipelineModel.Serialisation outputSerialisation) {
+        return TransformSerializationResolver.output(function, outputSerialisation)
+                .map(serialization -> serialization.getFormat() == SerializationFormat.JSON)
+                .orElse(false);
     }
 
     /**

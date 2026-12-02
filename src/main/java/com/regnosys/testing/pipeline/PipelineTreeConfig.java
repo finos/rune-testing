@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -55,6 +56,7 @@ public class PipelineTreeConfig {
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> inputSerialisationFormatMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> outputSerialisationFormatMap;
     private Boolean sortJsonPropertiesAlphabetically;
+    private final Map<Class<? extends RosettaFunction>, Boolean> sortJsonPropertiesAlphabeticallyByFunction = new HashMap<>();
     private PipelineTestPackFilter pipelineTestPackFilter;
     private boolean strictUniqueIds;
     private Path writePath;
@@ -246,6 +248,29 @@ public class PipelineTreeConfig {
 
     public boolean isSortJsonPropertiesAlphabetically() {
         return Optional.ofNullable(sortJsonPropertiesAlphabetically).orElse(true);
+    }
+
+    /**
+     * Overrides {@link #withSortJsonPropertiesAlphabetically(boolean)} for one function whose output is a
+     * {@code JSON} projection, for example to keep a projection in declaration order while reports are sorted.
+     * Writing the test packs fails if {@code function} is not in the tree or its output is not a {@code JSON}
+     * projection, since the override would otherwise have no effect.
+     */
+    public PipelineTreeConfig withSortJsonPropertiesAlphabetically(Class<? extends RosettaFunction> function,
+                                                                   boolean sortJsonPropertiesAlphabetically) {
+        sortJsonPropertiesAlphabeticallyByFunction.put(Objects.requireNonNull(function, "function"), sortJsonPropertiesAlphabetically);
+        return this;
+    }
+
+    /** Whether {@code function}'s {@code JSON} output is sorted: its override if it has one, else the tree's setting. */
+    public boolean isSortJsonPropertiesAlphabetically(Class<?> function) {
+        Boolean override = sortJsonPropertiesAlphabeticallyByFunction.get(function);
+        return override != null ? override : isSortJsonPropertiesAlphabetically();
+    }
+
+    /** The functions given their own setting with {@link #withSortJsonPropertiesAlphabetically(Class, boolean)}. */
+    public Set<Class<? extends RosettaFunction>> getSortJsonPropertiesAlphabeticallyOverrides() {
+        return ImmutableSet.copyOf(sortJsonPropertiesAlphabeticallyByFunction.keySet());
     }
 
     /**
