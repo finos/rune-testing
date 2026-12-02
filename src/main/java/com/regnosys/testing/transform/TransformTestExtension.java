@@ -21,7 +21,6 @@ package com.regnosys.testing.transform;
  */
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 import com.google.common.io.Resources;
@@ -120,9 +119,10 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
 
     /**
      * Sets the property order of the {@code JSON} output under test, whether a {@code JSON} projection or the model's
-     * default writer writes it. Unless set, a {@code JSON} projection is {@link JsonOutputOrder#NATURAL} and other output
-     * {@link JsonOutputOrder#ALPHABETICAL}, whatever the tree's default: set it to the order the tree writes the link
-     * under test in where that differs.
+     * default writer writes it. Unless set, a {@code JSON} projection is {@link JsonOutputOrder#NATURAL}, and output the
+     * default writer writes is {@link JsonOutputOrder#ALPHABETICAL}, or the order the deprecated
+     * {@link #withSortJsonPropertiesAlphabetically(boolean)} gives. The tree's default order does not apply here: set
+     * this where the tree writes the link under test in another order.
      * <p>
      * {@link #beforeAll} fails if the output is a projection in another format, or the model's default writer is
      * rune-json, which keeps its own order.
@@ -189,9 +189,8 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     }
 
     /**
-     * Resolves the {@code JSON} output order of each of the function's pipelines under test, by pipeline id: the
-     * extension's order if set, else {@link JsonOutputOrder#NATURAL} for a {@code JSON} projection and
-     * {@link JsonOutputOrder#ALPHABETICAL}, or the deprecated sort setting, for output the default writer writes.
+     * Resolves the {@code JSON} output order of each of the function's pipelines under test, by pipeline id, as
+     * {@link #withJsonOutputOrder(JsonOutputOrder)} describes.
      *
      * @throws IllegalArgumentException if the order was set for output whose writer does not honour one
      */

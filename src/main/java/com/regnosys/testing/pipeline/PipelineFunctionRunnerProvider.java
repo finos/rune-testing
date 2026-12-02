@@ -37,7 +37,8 @@ public interface PipelineFunctionRunnerProvider {
 
     /**
      * Creates the runner that runs {@code functionType} on a sample and serialises its output, with {@code JSON}
-     * projection output in {@link JsonOutputOrder#NATURAL} order. Callers use
+     * projection output in its own writer's order, which a caller asking for {@link JsonOutputOrder#NATURAL} accepts.
+     * Callers use
      * {@link #create(TransformType, Class, Class, PipelineModel.Serialisation, PipelineModel.Serialisation, ObjectMapper,
      * ObjectWriter, JsonOutputOrder, Validator)}, which an implementation of this signature alone serves for every
      * order but an {@link JsonOutputOrder#ALPHABETICAL} {@code JSON} projection.
@@ -62,10 +63,6 @@ public interface PipelineFunctionRunnerProvider {
      * @param jsonOutputOrder the property order of the {@code JSON} output writer the provider builds from the
      *                        function's {@code @Projection} or {@code outputSerialisation}; writers for other formats
      *                        keep their own order
-     * <p>
-     * A provider that implements only the signature without an order builds its own {@code JSON} projection writer,
-     * so for {@link JsonOutputOrder#NATURAL} its output is in that writer's order, which need not be declaration order.
-     *
      * @throws UnsupportedOperationException if this provider implements only the signature without an order and the
      *                                       output is a {@code JSON} projection asked for in another order than
      *                                       {@link JsonOutputOrder#NATURAL}

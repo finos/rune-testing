@@ -94,7 +94,7 @@ class PipelineFunctionRunnerProviderImplTest {
     }
 
     @Test
-    void signatureWithoutAnOrderUsesNatural() {
+    void implSignatureWithoutAnOrderPassesNatural() {
         List<JsonOutputOrder> orders = new ArrayList<>();
         PipelineFunctionRunnerProviderImpl recording = new PipelineFunctionRunnerProviderImpl() {
             @Override

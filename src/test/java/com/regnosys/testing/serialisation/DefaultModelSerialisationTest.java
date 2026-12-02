@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -235,6 +236,18 @@ class DefaultModelSerialisationTest {
 
         assertTrue(sorted.indexOf("\"alpha\"") < sorted.indexOf("\"zulu\""), sorted);
         assertTrue(unsorted.indexOf("\"zulu\"") < unsorted.indexOf("\"alpha\""), unsorted);
+    }
+
+    @Test
+    void legacyWriterIsReusedForTheSameOrder() throws IOException {
+        DefaultModelSerialisation resolved = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """));
+
+        assertSame(resolved.createWriter(JsonOutputOrder.ALPHABETICAL), resolved.createWriter(JsonOutputOrder.ALPHABETICAL));
+        assertSame(resolved.createWriter(JsonOutputOrder.NATURAL), resolved.createWriter(JsonOutputOrder.NATURAL));
     }
 
     @Test

@@ -34,11 +34,7 @@ import org.finos.rune.mapper.RuneJsonObjectMapper;
 public enum JsonOutputOrder {
     /** Properties sorted alphabetically. */
     ALPHABETICAL,
-    /**
-     * A Rune type's properties in the order the type declares its attributes, inherited attributes first. Other
-     * classes, and Rune types whose generated {@code process} does not name every property as JSON does, keep the order
-     * Jackson gives them.
-     */
+    /** Properties in the order the mapper gives them, unsorted. */
     NATURAL;
 
     /**
@@ -52,9 +48,6 @@ public enum JsonOutputOrder {
             throw new IllegalArgumentException("A rune-json mapper keeps its own property order: " + this + " cannot be applied to it");
         }
         mapper.setConfig(mapper.getSerializationConfig().with(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, this == ALPHABETICAL));
-        if (this == NATURAL) {
-            mapper.registerModule(new RuneDeclarationOrderModule());
-        }
         return mapper;
     }
 }

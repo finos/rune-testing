@@ -26,6 +26,7 @@ import com.regnosys.rosetta.common.transform.TransformType;
 import com.rosetta.model.lib.functions.RosettaFunction;
 import com.rosetta.model.lib.transform.Projection;
 import com.rosetta.model.lib.transform.SerializationFormat;
+import org.finos.rune.mapper.RuneJsonObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -164,12 +165,17 @@ class JsonOutputOrderTest {
 
     @Test
     @SuppressWarnings("deprecation")
-    void deprecatedSortSettingAfterTheDefaultOrderLeavesItUnset() {
+    void deprecatedSortSettingAfterTheDefaultOrderSetsTheOrderAndClearsTheSetFlag() {
         PipelineTreeConfig config = new PipelineTreeConfig()
                 .withDefaultJsonOutputOrder(JsonOutputOrder.NATURAL)
                 .withSortJsonPropertiesAlphabetically(true);
 
         assertEquals(JsonOutputOrder.ALPHABETICAL, config.getDefaultJsonOutputOrder());
         assertFalse(config.isDefaultJsonOutputOrderSet());
+    }
+
+    @Test
+    void applyingAnOrderToARuneJsonMapperFails() {
+        assertThrows(IllegalArgumentException.class, () -> JsonOutputOrder.NATURAL.applyTo(new RuneJsonObjectMapper()));
     }
 }
