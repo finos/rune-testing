@@ -29,6 +29,8 @@ import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
+import com.regnosys.rosetta.common.serialisation.TransformSerialization;
+import com.regnosys.rosetta.common.serialisation.TransformSerializationResolver;
 import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.regnosys.rosetta.common.transform.TestPackModel;
 import com.regnosys.rosetta.common.util.LineEndings;
@@ -41,6 +43,8 @@ import com.regnosys.testing.pipeline.PipelineFunctionRunner;
 import com.regnosys.testing.pipeline.PipelineFunctionRunnerProvider;
 import com.regnosys.testing.serialisation.DefaultModelSerialisation;
 import com.rosetta.model.lib.RosettaModelObject;
+import com.rosetta.model.lib.functions.RosettaFunction;
+import com.rosetta.model.lib.transform.SerializationFormat;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.AfterAllCallback;
@@ -60,6 +64,7 @@ import javax.xml.validation.Validator;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.regnosys.rosetta.common.transform.TestPackUtils.*;
@@ -87,6 +92,11 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     private final DefaultModelSerialisation defaultSerialisation = DefaultModelSerialisation.resolve(this.getClass().getClassLoader());
     private final ObjectMapper defaultJsonObjectMapper = defaultSerialisation.getObjectMapper();
     private JsonOutputOrder jsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
+    // Whether jsonOutputOrder was set with withJsonOutputOrder, so beforeAll checks it applies; the deprecated
+    // withSortJsonPropertiesAlphabetically never failed on a non-JSON output and still does not
+    private boolean jsonOutputOrderSet;
+    // Keyed by upstream function class name, as a PipelineModel names its function
+    private final Map<String, JsonOutputOrder> linkJsonOutputOrders = new HashMap<>();
     private ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(true);
     private Validator outputXsdValidator;
     private boolean includeAllPipelinesForFunction;
@@ -111,17 +121,51 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
         this.includeAllPipelinesForFunction = false;
     }
 
-    /** Sets the property order of the function's {@code JSON} output, {@link JsonOutputOrder#ALPHABETICAL} unless set. */
+    /**
+     * Sets the property order of the function's {@code JSON} output, {@link JsonOutputOrder#ALPHABETICAL} unless set,
+     * on every pipeline not given its own with {@link #withJsonOutputOrder(Class, JsonOutputOrder)}. Set it to the
+     * pipeline tree's {@link com.regnosys.testing.pipeline.PipelineTreeConfig#withDefaultJsonOutputOrder default}.
+     * <p>
+     * {@link #beforeAll} fails if the function's output is a projection in a format other than {@code JSON}, where
+     * the order would have no effect.
+     */
     public TransformTestExtension<T> withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
-        this.jsonOutputOrder = Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
-        jsonObjectWriter = defaultSerialisation.createWriter(jsonOutputOrder == JsonOutputOrder.ALPHABETICAL);
+        setJsonOutputOrder(jsonOutputOrder);
+        jsonOutputOrderSet = true;
+        return this;
+    }
+
+    /**
+     * Sets the property order of the function's {@code JSON} projection output on the pipelines whose upstream
+     * pipeline runs {@code upstreamFunction}, matching a link the pipeline tree added with
+     * {@code .add(upstreamFunction, transformType, function).withJsonOutputOrder(jsonOutputOrder)}. Pipelines without
+     * one use {@link #withJsonOutputOrder(JsonOutputOrder)}.
+     * <p>
+     * {@link #beforeAll} fails if no pipeline of the function has that upstream function, or the function's output
+     * is not a {@code JSON} projection: as in the tree, only the projection writer is built per link.
+     *
+     * @throws IllegalArgumentException if the link already has a different order
+     */
+    public TransformTestExtension<T> withJsonOutputOrder(Class<? extends RosettaFunction> upstreamFunction, JsonOutputOrder jsonOutputOrder) {
+        Objects.requireNonNull(upstreamFunction, "upstreamFunction");
+        Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
+        JsonOutputOrder existing = linkJsonOutputOrders.putIfAbsent(upstreamFunction.getName(), jsonOutputOrder);
+        if (existing != null && existing != jsonOutputOrder) {
+            throw new IllegalArgumentException("Link from " + upstreamFunction.getName() + " given JSON output order " + existing + " and " + jsonOutputOrder);
+        }
         return this;
     }
 
     /** @deprecated Use {@link #withJsonOutputOrder(JsonOutputOrder)}. */
     @Deprecated
     public TransformTestExtension<T> withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        return withJsonOutputOrder(sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL);
+        setJsonOutputOrder(sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL);
+        return this;
+    }
+
+    private void setJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
+        this.jsonOutputOrder = Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
+        jsonObjectWriter = defaultSerialisation.createWriter(jsonOutputOrder == JsonOutputOrder.ALPHABETICAL);
     }
 
     public TransformTestExtension<T> withSchemaValidation(URL outputXsdSchema) {
@@ -151,6 +195,7 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
         this.functionPipelineModels = includeAllPipelinesForFunction ?
                 getPipelineModels(allPipelineModels, funcType.getName()) :
                 Collections.singletonList(getPipelineModel(allPipelineModels, funcType.getName(), modelId));
+        Map<String, JsonOutputOrder> pipelineIdJsonOutputOrders = jsonOutputOrders(allPipelineModels, functionPipelineModels);
         functionPipelineModels.forEach(m -> {
             @SuppressWarnings("unchecked")
             Class<? extends RosettaModelObject> inputType = (Class<? extends RosettaModelObject>) toClass(classLoader, m.getTransform().getInputType());
@@ -162,11 +207,52 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
                     m.getOutputSerialisation(),
                     defaultJsonObjectMapper,
                     jsonObjectWriter,
-                    jsonOutputOrder,
+                    pipelineIdJsonOutputOrders.get(m.getId()),
                     outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);
         });
         this.actualExpectation = ArrayListMultimap.create();
+    }
+
+    /**
+     * The {@code JSON} output order of each of the function's pipelines, by pipeline id: its link's order if one was
+     * given for its upstream function, else the extension's.
+     *
+     * @throws IllegalArgumentException if an order cannot apply: a link order names an upstream function no pipeline
+     *                                  has, or is given for output that is not a {@code JSON} projection, or the
+     *                                  extension's order was set for a projection in another format
+     */
+    @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
+    Map<String, JsonOutputOrder> jsonOutputOrders(List<PipelineModel> allPipelineModels, List<PipelineModel> functionPipelineModels) {
+        Map<String, String> functionByPipelineId = allPipelineModels.stream()
+                .collect(Collectors.toMap(PipelineModel::getId, m -> m.getTransform().getFunction(), (a, b) -> a));
+        Set<String> unmatchedLinks = new HashSet<>(linkJsonOutputOrders.keySet());
+        Map<String, JsonOutputOrder> orders = new HashMap<>();
+        for (PipelineModel m : functionPipelineModels) {
+            Optional<SerializationFormat> outputFormat = TransformSerializationResolver.output(funcType, m.getOutputSerialisation())
+                    .map(TransformSerialization::getFormat);
+            String upstreamFunction = m.getUpstreamPipelineId() == null ? null : functionByPipelineId.get(m.getUpstreamPipelineId());
+            JsonOutputOrder linkOrder = upstreamFunction == null ? null : linkJsonOutputOrders.get(upstreamFunction);
+            if (linkOrder != null) {
+                if (outputFormat.orElse(null) != SerializationFormat.JSON) {
+                    throw new IllegalArgumentException("JSON output order given for the link from " + upstreamFunction + " to "
+                            + funcType.getName() + ", but its output is not a JSON projection");
+                }
+                unmatchedLinks.remove(upstreamFunction);
+                orders.put(m.getId(), linkOrder);
+            } else {
+                if (jsonOutputOrderSet && outputFormat.isPresent() && outputFormat.get() != SerializationFormat.JSON) {
+                    throw new IllegalArgumentException("JSON output order given for " + funcType.getName()
+                            + ", but its output is a " + outputFormat.get() + " projection");
+                }
+                orders.put(m.getId(), jsonOutputOrder);
+            }
+        }
+        if (!unmatchedLinks.isEmpty()) {
+            throw new IllegalArgumentException("JSON output order given for links to " + funcType.getName()
+                    + " from functions no pipeline under test has upstream: " + unmatchedLinks.stream().sorted().collect(Collectors.joining(", ")));
+        }
+        return orders;
     }
 
     private Class<?> toClass(ClassLoader classLoader, String type) {

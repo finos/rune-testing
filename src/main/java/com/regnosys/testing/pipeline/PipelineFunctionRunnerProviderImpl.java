@@ -94,8 +94,8 @@ public class PipelineFunctionRunnerProviderImpl implements PipelineFunctionRunne
      * serialisation, calls for, else {@code defaultJsonObjectWriter}.
      * <p>
      * A {@code JSON} writer sorts properties alphabetically exactly when {@code jsonOutputOrder} is
-     * {@link JsonOutputOrder#ALPHABETICAL}; otherwise Jackson writes them in reflection order, which can change
-     * between JVM runs. Every other
+     * {@link JsonOutputOrder#ALPHABETICAL}; otherwise in the unspecified order {@link JsonOutputOrder#NATURAL}
+     * describes. Every other
      * format's writer comes from the mapper factory unchanged: rune-json has its own canonical order, and XML,
      * CSV and FIX order is set by their configuration.
      */

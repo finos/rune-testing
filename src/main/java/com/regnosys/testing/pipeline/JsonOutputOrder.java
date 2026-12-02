@@ -27,6 +27,11 @@ package com.regnosys.testing.pipeline;
 public enum JsonOutputOrder {
     /** Properties sorted alphabetically. */
     ALPHABETICAL,
-    /** Properties left unsorted, in the order Jackson finds them on the model class. */
+    /**
+     * Properties left unsorted, in the order Jackson discovers them on the model class. Generated model classes
+     * declare no {@code @JsonPropertyOrder}, so that order comes from Java reflection, which the JDK does not
+     * specify: it may differ between JDK versions or vendors. Prefer {@link #ALPHABETICAL} for expectation files
+     * compared as text.
+     */
     NATURAL
 }

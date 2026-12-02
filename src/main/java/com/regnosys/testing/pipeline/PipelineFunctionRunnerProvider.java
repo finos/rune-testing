@@ -50,4 +50,45 @@ public interface PipelineFunctionRunnerProvider {
                                   ObjectWriter defaultJsonObjectWriter,
                                   JsonOutputOrder jsonOutputOrder,
                                   Validator outputXsdValidator);
+
+    /**
+     * The signature released up to 11.147.0 and in 11.148.1. Its {@code JSON} projection output is now
+     * {@link JsonOutputOrder#ALPHABETICAL}, the default everywhere else.
+     *
+     * @deprecated Use {@link #create(TransformType, Class, Class, PipelineModel.Serialisation, PipelineModel.Serialisation,
+     * ObjectMapper, ObjectWriter, JsonOutputOrder, Validator)}.
+     */
+    @Deprecated
+    default PipelineFunctionRunner create(TransformType transformType,
+                                          Class<? extends RosettaModelObject> inputType,
+                                          Class<?> functionType,
+                                          PipelineModel.Serialisation inputSerialisation,
+                                          PipelineModel.Serialisation outputSerialisation,
+                                          ObjectMapper defaultJsonObjectMapper,
+                                          ObjectWriter defaultJsonObjectWriter,
+                                          Validator outputXsdValidator) {
+        return create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                defaultJsonObjectMapper, defaultJsonObjectWriter, JsonOutputOrder.ALPHABETICAL, outputXsdValidator);
+    }
+
+    /**
+     * The signature released in 11.147.1 and 11.148.0.
+     *
+     * @deprecated Use {@link #create(TransformType, Class, Class, PipelineModel.Serialisation, PipelineModel.Serialisation,
+     * ObjectMapper, ObjectWriter, JsonOutputOrder, Validator)}.
+     */
+    @Deprecated
+    default PipelineFunctionRunner create(TransformType transformType,
+                                          Class<? extends RosettaModelObject> inputType,
+                                          Class<?> functionType,
+                                          PipelineModel.Serialisation inputSerialisation,
+                                          PipelineModel.Serialisation outputSerialisation,
+                                          ObjectMapper defaultJsonObjectMapper,
+                                          ObjectWriter defaultJsonObjectWriter,
+                                          boolean sortJsonPropertiesAlphabetically,
+                                          Validator outputXsdValidator) {
+        return create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                defaultJsonObjectMapper, defaultJsonObjectWriter,
+                sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL, outputXsdValidator);
+    }
 }
