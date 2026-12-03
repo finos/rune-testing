@@ -90,10 +90,10 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     // defaultSerialisationFormat (rune-json or legacy), read from its rune-config.yml/rosetta-config.yml.
     private final DefaultModelSerialisation defaultSerialisation = DefaultModelSerialisation.resolve(this.getClass().getClassLoader());
     private final ObjectMapper defaultJsonObjectMapper = defaultSerialisation.getObjectMapper();
-    private JsonOutputOrder jsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
-    // Whether jsonOutputOrder was set with withJsonOutputOrder, so it also reaches a JSON projection and beforeAll
-    // checks it applies; the deprecated withSortJsonPropertiesAlphabetically reaches only the default writer, as before
-    private boolean jsonOutputOrderSet;
+    // Set with withJsonOutputOrder: reaches any JSON output, and beforeAll checks it applies
+    private JsonOutputOrder jsonOutputOrder;
+    // Set with the deprecated withSortJsonPropertiesAlphabetically: reaches only the default writer, as released
+    private JsonOutputOrder defaultWriterJsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
     private Validator outputXsdValidator;
     private boolean includeAllPipelinesForFunction;
 
@@ -129,15 +129,14 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
      */
     public TransformTestExtension<T> withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
         this.jsonOutputOrder = Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
-        jsonOutputOrderSet = true;
         return this;
     }
 
     /** @deprecated Use {@link #withJsonOutputOrder(JsonOutputOrder)}. */
     @Deprecated
     public TransformTestExtension<T> withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        jsonOutputOrder = sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
-        jsonOutputOrderSet = false;
+        jsonOutputOrder = null;
+        defaultWriterJsonOutputOrder = sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
         return this;
     }
 
@@ -200,12 +199,13 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
         for (PipelineModel m : functionPipelineModels) {
             Optional<SerializationFormat> outputFormat = TransformSerializationResolver.output(funcType, m.getOutputSerialisation())
                     .map(TransformSerialization::getFormat);
-            if (jsonOutputOrderSet && !defaultSerialisation.honoursJsonOutputOrder(outputFormat)) {
+            if (jsonOutputOrder != null && !defaultSerialisation.honoursJsonOutputOrder(outputFormat)) {
                 throw new IllegalArgumentException("JSON output order given for " + funcType.getName() + ", but its output is "
                         + outputFormat.map(format -> "a " + format + " projection").orElse("written by the model's rune-json default writer")
                         + ", which keeps its own order");
             }
-            orders.put(m.getId(), jsonOutputOrderSet || outputFormat.isEmpty() ? jsonOutputOrder : JsonOutputOrder.NATURAL);
+            orders.put(m.getId(), jsonOutputOrder != null ? jsonOutputOrder
+                    : outputFormat.isEmpty() ? defaultWriterJsonOutputOrder : JsonOutputOrder.NATURAL);
         }
         return orders;
     }

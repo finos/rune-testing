@@ -57,10 +57,10 @@ public class PipelineTreeConfig {
     private ImmutableMap<Class<?>, String> xmlSchemaMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> inputSerialisationFormatMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> outputSerialisationFormatMap;
-    private JsonOutputOrder defaultJsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
-    // Whether withDefaultJsonOutputOrder set it, so writing the test packs checks it applies; the deprecated
-    // withSortJsonPropertiesAlphabetically never failed and still does not
-    private boolean defaultJsonOutputOrderSet;
+    // Set with withDefaultJsonOutputOrder, so writing the test packs checks it applies
+    private JsonOutputOrder defaultJsonOutputOrder;
+    // Set with the deprecated withSortJsonPropertiesAlphabetically, which never failed and still does not
+    private boolean sortJsonPropertiesAlphabetically = true;
     private PipelineTestPackFilter pipelineTestPackFilter;
     private boolean strictUniqueIds;
     private Path writePath;
@@ -289,30 +289,32 @@ public class PipelineTreeConfig {
      */
     public PipelineTreeConfig withDefaultJsonOutputOrder(JsonOutputOrder defaultJsonOutputOrder) {
         this.defaultJsonOutputOrder = Objects.requireNonNull(defaultJsonOutputOrder, "defaultJsonOutputOrder");
-        this.defaultJsonOutputOrderSet = true;
         return this;
     }
 
     boolean isDefaultJsonOutputOrderSet() {
-        return defaultJsonOutputOrderSet;
+        return defaultJsonOutputOrder != null;
     }
 
     public JsonOutputOrder getDefaultJsonOutputOrder() {
-        return defaultJsonOutputOrder;
+        if (defaultJsonOutputOrder != null) {
+            return defaultJsonOutputOrder;
+        }
+        return sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
     }
 
     /** @deprecated Use {@link #withDefaultJsonOutputOrder(JsonOutputOrder)}. */
     @Deprecated
     public PipelineTreeConfig withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        this.defaultJsonOutputOrder = sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
-        this.defaultJsonOutputOrderSet = false;
+        this.sortJsonPropertiesAlphabetically = sortJsonPropertiesAlphabetically;
+        this.defaultJsonOutputOrder = null;
         return this;
     }
 
     /** @deprecated Use {@link #getDefaultJsonOutputOrder()}. */
     @Deprecated
     public boolean isSortJsonPropertiesAlphabetically() {
-        return defaultJsonOutputOrder == JsonOutputOrder.ALPHABETICAL;
+        return getDefaultJsonOutputOrder() == JsonOutputOrder.ALPHABETICAL;
     }
 
     /**
