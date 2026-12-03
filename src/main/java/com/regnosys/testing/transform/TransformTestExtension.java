@@ -21,6 +21,7 @@ package com.regnosys.testing.transform;
  */
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 import com.google.common.io.Resources;
@@ -172,16 +173,14 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
             JsonOutputOrder pipelineJsonOutputOrder = pipelineIdJsonOutputOrders.get(m.getId());
             @SuppressWarnings("unchecked")
             Class<? extends RosettaModelObject> inputType = (Class<? extends RosettaModelObject>) toClass(classLoader, m.getTransform().getInputType());
-            PipelineFunctionRunner pipelineFunctionRunner = functionRunnerProvider.create(
-                    m.getTransform().getType(),
-                    inputType,
-                    funcType,
-                    m.getInputSerialisation(),
-                    m.getOutputSerialisation(),
-                    defaultJsonObjectMapper,
-                    defaultSerialisation.createWriter(pipelineJsonOutputOrder),
-                    pipelineJsonOutputOrder,
-                    outputXsdValidator);
+            ObjectWriter defaultJsonObjectWriter = defaultSerialisation.createWriter(pipelineJsonOutputOrder);
+            // NATURAL goes through the released create, so a provider that overrides or stubs only that one is still used
+            PipelineFunctionRunner pipelineFunctionRunner = pipelineJsonOutputOrder == JsonOutputOrder.NATURAL
+                    ? functionRunnerProvider.create(m.getTransform().getType(), inputType, funcType, m.getInputSerialisation(),
+                            m.getOutputSerialisation(), defaultJsonObjectMapper, defaultJsonObjectWriter, outputXsdValidator)
+                    : functionRunnerProvider.create(m.getTransform().getType(), inputType, funcType, m.getInputSerialisation(),
+                            m.getOutputSerialisation(), defaultJsonObjectMapper, defaultJsonObjectWriter, pipelineJsonOutputOrder,
+                            outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);
         });
         this.actualExpectation = ArrayListMultimap.create();

@@ -154,7 +154,8 @@ public final class DefaultModelSerialisation {
 
     /**
      * The writer {@link #createWriter(JsonOutputOrder)} gives for {@link JsonOutputOrder#ALPHABETICAL} when
-     * {@code sortJsonPropertiesAlphabetically}, else for {@link JsonOutputOrder#NATURAL}.
+     * {@code sortJsonPropertiesAlphabetically}, else for {@link JsonOutputOrder#NATURAL}. It no longer changes the
+     * order of {@link #getObjectMapper()}.
      *
      * @deprecated Use {@link #createWriter(JsonOutputOrder)}.
      */

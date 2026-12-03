@@ -280,15 +280,14 @@ public class PipelineTestPackWriter {
                 .map(sm -> getXsdValidator(outputType, sm))
                 .orElse(null);
 
-        return functionRunnerProvider.create(transform.getType(),
-                inputType,
-                functionType,
-                pipeline.getInputSerialisation(),
-                pipeline.getOutputSerialisation(),
-                defaultJsonObjectMapper,
-                defaultSerialisation.createWriter(linkOrder.orElse(config.getDefaultJsonOutputOrder())),
-                linkOrder.orElse(JsonOutputOrder.NATURAL),
-                outputXsdValidator);
+        ObjectWriter defaultJsonObjectWriter = defaultSerialisation.createWriter(linkOrder.orElse(config.getDefaultJsonOutputOrder()));
+        JsonOutputOrder projectionOrder = linkOrder.orElse(JsonOutputOrder.NATURAL);
+        // NATURAL goes through the released create, so a provider that overrides or stubs only that one is still used
+        return projectionOrder == JsonOutputOrder.NATURAL
+                ? functionRunnerProvider.create(transform.getType(), inputType, functionType, pipeline.getInputSerialisation(),
+                        pipeline.getOutputSerialisation(), defaultJsonObjectMapper, defaultJsonObjectWriter, outputXsdValidator)
+                : functionRunnerProvider.create(transform.getType(), inputType, functionType, pipeline.getInputSerialisation(),
+                        pipeline.getOutputSerialisation(), defaultJsonObjectMapper, defaultJsonObjectWriter, projectionOrder, outputXsdValidator);
     }
 
     /**
