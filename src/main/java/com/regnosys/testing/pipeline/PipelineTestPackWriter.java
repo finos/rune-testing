@@ -124,12 +124,11 @@ public class PipelineTestPackWriter {
         LOGGER.debug("Starting test pack Generation");
         ObjectWriter configObjectWriter = ObjectMapperGenerator.createWriterMapper().writerWithDefaultPrettyPrinter();
         DefaultModelSerialisation defaultSerialisation = defaultSerialisation();
-        ObjectMapper jsonObjectMapper = defaultSerialisation.getObjectMapper();
-        ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(config.isSortJsonPropertiesAlphabetically());
 
         Path resourcesPath = config.getWritePath();
 
         PipelineTree pipelineTree = pipelineTreeBuilder.createPipelineTree(config);
+        checkJsonOutputOrdersApply(pipelineTree, config, defaultSerialisation);
 
         createCsvSampleFiles(resourcesPath, config.getCsvTestPackSourceFiles());
 
@@ -176,7 +175,7 @@ public class PipelineTestPackWriter {
                     if (!filteredTestPackToSamples.isEmpty()) {
                         // One pipeline model and function runner per node, shared by all its test packs and samples
                         PipelineModel pipeline = pipelineModelBuilder.build(pipelineNode, config);
-                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipeline, config, jsonObjectMapper, jsonObjectWriter);
+                        PipelineFunctionRunner functionRunner = createFunctionRunner(pipelineNode, pipeline, config, defaultSerialisation);
                         for (String testPackId : filteredTestPackToSamples.keySet()) {
                             List<Path> inputSamplesForTestPack = filteredTestPackToSamples.get(testPackId);
                             runs.add(startTestPack(resourcesPath, inputPath, outputPath, testPackId, inputSamplesForTestPack, pipelineNode, pipeline, functionRunner, executor));
@@ -275,24 +274,59 @@ public class PipelineTestPackWriter {
      * Creates the function runner for a node: it reads each input sample, runs the node's function, post-processes and
      * validates the result, and serialises it.
      */
-    private PipelineFunctionRunner createFunctionRunner(PipelineModel pipeline, PipelineTreeConfig config, ObjectMapper jsonObjectMapper, ObjectWriter jsonObjectWriter) {
+    private PipelineFunctionRunner createFunctionRunner(PipelineNode pipelineNode, PipelineModel pipeline, PipelineTreeConfig config, DefaultModelSerialisation defaultSerialisation) {
         PipelineModel.Transform transform = pipeline.getTransform();
         Class<? extends RosettaModelObject> inputType = toClass(transform.getInputType());
         Class<? extends RosettaModelObject> functionType = toClass(transform.getFunction());
+        Optional<JsonOutputOrder> linkOrder = config.getLinkJsonOutputOrder(upstreamFunction(pipelineNode), pipelineNode.getFunction());
         Class<? extends RosettaModelObject> outputType = toClass(transform.getOutputType());
         // XSD validation
         Validator outputXsdValidator = Optional.ofNullable(config.getXmlSchemaMap())
                 .map(sm -> getXsdValidator(outputType, sm))
                 .orElse(null);
 
-        return functionRunnerProvider.create(transform.getType(),
-                inputType,
-                functionType,
-                pipeline.getInputSerialisation(),
-                pipeline.getOutputSerialisation(),
-                jsonObjectMapper,
-                jsonObjectWriter,
-                outputXsdValidator);
+        ObjectWriter defaultJsonObjectWriter = defaultSerialisation.createWriter(linkOrder.orElse(config.getDefaultJsonOutputOrder()));
+        JsonOutputOrder projectionOrder = linkOrder.orElse(JsonOutputOrder.NATURAL);
+        // NATURAL goes through the released create, so a provider that overrides or stubs only that one is still used
+        return projectionOrder == JsonOutputOrder.NATURAL
+                ? functionRunnerProvider.create(transform.getType(), inputType, functionType, pipeline.getInputSerialisation(),
+                        pipeline.getOutputSerialisation(), defaultSerialisation.getObjectMapper(), defaultJsonObjectWriter, outputXsdValidator)
+                : functionRunnerProvider.create(transform.getType(), inputType, functionType, pipeline.getInputSerialisation(),
+                        pipeline.getOutputSerialisation(), defaultSerialisation.getObjectMapper(), defaultJsonObjectWriter, projectionOrder, outputXsdValidator);
+    }
+
+    /**
+     * Fails if an order set on the tree would have no effect: the default order where the model's default writer is
+     * rune-json, or a link order where the link is not in the tree or the writer of its output does not honour one.
+     */
+    void checkJsonOutputOrdersApply(PipelineTree pipelineTree, PipelineTreeConfig config, DefaultModelSerialisation defaultSerialisation) {
+        if (config.isDefaultJsonOutputOrderSet() && !defaultSerialisation.honoursJsonOutputOrder(Optional.empty())) {
+            throw new IllegalArgumentException("Default JSON output order given, but the model's default writer is rune-json,"
+                    + " which keeps its own order");
+        }
+        Set<PipelineTreeConfig.Edge> unchecked = new HashSet<>(config.getJsonOutputOrderLinks());
+        if (unchecked.isEmpty()) {
+            return;
+        }
+        for (PipelineNode node : pipelineTree.getNodeList()) {
+            PipelineTreeConfig.Edge link = new PipelineTreeConfig.Edge(upstreamFunction(node), node.getFunction());
+            if (!unchecked.remove(link)) {
+                continue;
+            }
+            PipelineModel pipeline = pipelineModelBuilder.build(node, config);
+            if (!defaultSerialisation.honoursJsonOutputOrder(node.getFunction(), pipeline.getOutputSerialisation())) {
+                throw new IllegalArgumentException("JSON output order given for " + link + ", but its output is neither a JSON"
+                        + " projection nor written by the legacy default JSON writer");
+            }
+        }
+        if (!unchecked.isEmpty()) {
+            throw new IllegalArgumentException("JSON output order given for links not in the pipeline tree: "
+                    + unchecked.stream().map(Object::toString).sorted().collect(Collectors.joining(", ")));
+        }
+    }
+
+    private static Class<?> upstreamFunction(PipelineNode node) {
+        return node.getUpstream() == null ? null : node.getUpstream().getFunction();
     }
 
     /**
