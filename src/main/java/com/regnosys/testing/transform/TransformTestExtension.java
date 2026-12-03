@@ -29,17 +29,22 @@ import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
 import com.regnosys.rosetta.common.serialisation.RosettaObjectMapper;
+import com.regnosys.rosetta.common.serialisation.TransformSerialization;
+import com.regnosys.rosetta.common.serialisation.TransformSerializationResolver;
 import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.regnosys.rosetta.common.transform.TestPackModel;
 import com.regnosys.rosetta.common.util.LineEndings;
 import com.regnosys.rosetta.common.transform.TestPackUtils;
 import com.regnosys.rosetta.common.util.UrlUtils;
 import com.regnosys.testing.TestingExpectationUtil;
+import com.regnosys.testing.pipeline.JsonOutputOrder;
 import com.regnosys.testing.pipeline.PipelineFunctionResult;
 import com.regnosys.testing.pipeline.PipelineFunctionRunner;
 import com.regnosys.testing.pipeline.PipelineFunctionRunnerProvider;
 import com.regnosys.testing.serialisation.DefaultModelSerialisation;
 import com.rosetta.model.lib.RosettaModelObject;
+import com.rosetta.model.lib.functions.RosettaFunction;
+import com.rosetta.model.lib.transform.SerializationFormat;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.AfterAllCallback;
@@ -59,6 +64,7 @@ import javax.xml.validation.Validator;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.regnosys.rosetta.common.transform.TestPackUtils.*;
@@ -85,7 +91,10 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
     // defaultSerialisationFormat (rune-json or legacy), read from its rune-config.yml/rosetta-config.yml.
     private final DefaultModelSerialisation defaultSerialisation = DefaultModelSerialisation.resolve(this.getClass().getClassLoader());
     private final ObjectMapper defaultJsonObjectMapper = defaultSerialisation.getObjectMapper();
-    private ObjectWriter jsonObjectWriter = defaultSerialisation.createWriter(true);
+    // Set with withJsonOutputOrder: reaches any JSON output, and beforeAll checks it applies
+    private JsonOutputOrder jsonOutputOrder;
+    // Set with the deprecated withSortJsonPropertiesAlphabetically: reaches only the default writer, as released
+    private JsonOutputOrder defaultWriterJsonOutputOrder = JsonOutputOrder.ALPHABETICAL;
     private Validator outputXsdValidator;
     private boolean includeAllPipelinesForFunction;
 
@@ -109,8 +118,26 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
         this.includeAllPipelinesForFunction = false;
     }
 
+    /**
+     * Sets the property order of the {@code JSON} output under test, whether a {@code JSON} projection or the model's
+     * default writer writes it. Unless set, a {@code JSON} projection is {@link JsonOutputOrder#NATURAL}, and output the
+     * default writer writes is {@link JsonOutputOrder#ALPHABETICAL}, or the order the deprecated
+     * {@link #withSortJsonPropertiesAlphabetically(boolean)} gives. The tree's default order does not apply here: set
+     * this where the tree writes the link under test in another order.
+     * <p>
+     * {@link #beforeAll} fails if the output is a projection in another format, or the model's default writer is
+     * rune-json, which keeps its own order.
+     */
+    public TransformTestExtension<T> withJsonOutputOrder(JsonOutputOrder jsonOutputOrder) {
+        this.jsonOutputOrder = Objects.requireNonNull(jsonOutputOrder, "jsonOutputOrder");
+        return this;
+    }
+
+    /** @deprecated Use {@link #withJsonOutputOrder(JsonOutputOrder)}. */
+    @Deprecated
     public TransformTestExtension<T> withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        jsonObjectWriter = defaultSerialisation.createWriter(sortJsonPropertiesAlphabetically);
+        jsonOutputOrder = null;
+        defaultWriterJsonOutputOrder = sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
         return this;
     }
 
@@ -141,21 +168,45 @@ public class TransformTestExtension<T> implements BeforeAllCallback, AfterAllCal
         this.functionPipelineModels = includeAllPipelinesForFunction ?
                 getPipelineModels(allPipelineModels, funcType.getName()) :
                 Collections.singletonList(getPipelineModel(allPipelineModels, funcType.getName(), modelId));
+        Map<String, JsonOutputOrder> pipelineIdJsonOutputOrders = resolveJsonOutputOrders(functionPipelineModels);
         functionPipelineModels.forEach(m -> {
+            JsonOutputOrder pipelineJsonOutputOrder = pipelineIdJsonOutputOrders.get(m.getId());
             @SuppressWarnings("unchecked")
             Class<? extends RosettaModelObject> inputType = (Class<? extends RosettaModelObject>) toClass(classLoader, m.getTransform().getInputType());
-            PipelineFunctionRunner pipelineFunctionRunner = functionRunnerProvider.create(
-                    m.getTransform().getType(),
-                    inputType,
-                    funcType,
-                    m.getInputSerialisation(),
-                    m.getOutputSerialisation(),
-                    defaultJsonObjectMapper,
-                    jsonObjectWriter,
-                    outputXsdValidator);
+            ObjectWriter defaultJsonObjectWriter = defaultSerialisation.createWriter(pipelineJsonOutputOrder);
+            // NATURAL goes through the released create, so a provider that overrides or stubs only that one is still used
+            PipelineFunctionRunner pipelineFunctionRunner = pipelineJsonOutputOrder == JsonOutputOrder.NATURAL
+                    ? functionRunnerProvider.create(m.getTransform().getType(), inputType, funcType, m.getInputSerialisation(),
+                            m.getOutputSerialisation(), defaultJsonObjectMapper, defaultJsonObjectWriter, outputXsdValidator)
+                    : functionRunnerProvider.create(m.getTransform().getType(), inputType, funcType, m.getInputSerialisation(),
+                            m.getOutputSerialisation(), defaultJsonObjectMapper, defaultJsonObjectWriter, pipelineJsonOutputOrder,
+                            outputXsdValidator);
             pipelineIdFunctionRunnerMap.put(m.getId(), pipelineFunctionRunner);
         });
         this.actualExpectation = ArrayListMultimap.create();
+    }
+
+    /**
+     * Resolves the {@code JSON} output order of each of the function's pipelines under test, by pipeline id, as
+     * {@link #withJsonOutputOrder(JsonOutputOrder)} describes.
+     *
+     * @throws IllegalArgumentException if the order was set for output whose writer does not honour one
+     */
+    @SuppressWarnings("deprecation") // the pipeline serialisation is a deprecated fallback for pre-annotation models
+    Map<String, JsonOutputOrder> resolveJsonOutputOrders(List<PipelineModel> functionPipelineModels) {
+        Map<String, JsonOutputOrder> orders = new HashMap<>();
+        for (PipelineModel m : functionPipelineModels) {
+            Optional<SerializationFormat> outputFormat = TransformSerializationResolver.output(funcType, m.getOutputSerialisation())
+                    .map(TransformSerialization::getFormat);
+            if (jsonOutputOrder != null && !defaultSerialisation.honoursJsonOutputOrder(outputFormat)) {
+                throw new IllegalArgumentException("JSON output order given for " + funcType.getName() + ", but its output is "
+                        + outputFormat.map(format -> "a " + format + " projection").orElse("written by the model's rune-json default writer")
+                        + ", which keeps its own order");
+            }
+            orders.put(m.getId(), jsonOutputOrder != null ? jsonOutputOrder
+                    : outputFormat.isEmpty() ? defaultWriterJsonOutputOrder : JsonOutputOrder.NATURAL);
+        }
+        return orders;
     }
 
     private Class<?> toClass(ClassLoader classLoader, String type) {

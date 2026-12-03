@@ -22,6 +22,8 @@ package com.regnosys.testing.serialisation;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectWriter;
+import com.regnosys.testing.pipeline.JsonOutputOrder;
+import com.rosetta.model.lib.transform.SerializationFormat;
 import org.finos.rune.mapper.RuneJsonObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,12 +38,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -152,6 +156,7 @@ class DefaultModelSerialisationTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void createWriterMatchesTheResolvedMapper() throws IOException {
         ClassLoader classLoader = configClassLoader("rune-config.yml", """
                 model:
@@ -194,6 +199,75 @@ class DefaultModelSerialisationTest {
         // Alphabetising here would move regenerated expectations away from both, so the flag is ignored.
         assertFalse(sortsPropertiesAlphabetically(classLoader, true));
         assertFalse(sortsPropertiesAlphabetically(classLoader, false));
+        String written = DefaultModelSerialisation.resolve(classLoader).createWriter(JsonOutputOrder.ALPHABETICAL)
+                .writeValueAsString(new UnsortedBean());
+        assertTrue(written.indexOf("\"zulu\"") < written.indexOf("\"alpha\""), written);
+    }
+
+    @Test
+    void legacyWritersInDifferentOrdersCanBeUsedTogether() throws IOException {
+        ClassLoader classLoader = configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """);
+        DefaultModelSerialisation resolved = DefaultModelSerialisation.resolve(classLoader);
+        ObjectWriter alphabetical = resolved.createWriter(JsonOutputOrder.ALPHABETICAL);
+        ObjectWriter natural = resolved.createWriter(JsonOutputOrder.NATURAL);
+
+        String sorted = alphabetical.writeValueAsString(new UnsortedBean());
+        String unsorted = natural.writeValueAsString(new UnsortedBean());
+
+        assertTrue(sorted.indexOf("\"alpha\"") < sorted.indexOf("\"zulu\""), sorted);
+        assertTrue(unsorted.indexOf("\"zulu\"") < unsorted.indexOf("\"alpha\""), unsorted);
+    }
+
+    @Test
+    void legacyWritersIgnoreTheOrderTheSharedMapperCachedFirst() throws IOException {
+        DefaultModelSerialisation resolved = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """));
+        resolved.getObjectMapper().writeValueAsString(new UnsortedBean());
+
+        String sorted = resolved.createWriter(JsonOutputOrder.ALPHABETICAL).writeValueAsString(new UnsortedBean());
+        String unsorted = resolved.createWriter(JsonOutputOrder.NATURAL).writeValueAsString(new UnsortedBean());
+
+        assertTrue(sorted.indexOf("\"alpha\"") < sorted.indexOf("\"zulu\""), sorted);
+        assertTrue(unsorted.indexOf("\"zulu\"") < unsorted.indexOf("\"alpha\""), unsorted);
+    }
+
+    @Test
+    void legacyWriterIsReusedForTheSameOrder() throws IOException {
+        DefaultModelSerialisation resolved = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """));
+
+        assertSame(resolved.createWriter(JsonOutputOrder.ALPHABETICAL), resolved.createWriter(JsonOutputOrder.ALPHABETICAL));
+        assertSame(resolved.createWriter(JsonOutputOrder.NATURAL), resolved.createWriter(JsonOutputOrder.NATURAL));
+    }
+
+    @Test
+    void jsonOutputOrderIsHonouredByAJsonProjectionOrTheLegacyDefaultWriter() throws IOException {
+        DefaultModelSerialisation legacy = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: JSON
+                """));
+        DefaultModelSerialisation runeJson = DefaultModelSerialisation.resolve(configClassLoader("rune-config.yml", """
+                model:
+                  name: Test Model
+                  defaultSerialisationFormat: RUNE_JSON
+                """));
+
+        assertTrue(runeJson.honoursJsonOutputOrder(Optional.of(SerializationFormat.JSON)));
+        assertTrue(legacy.honoursJsonOutputOrder(Optional.empty()));
+        assertFalse(runeJson.honoursJsonOutputOrder(Optional.empty()));
+        assertFalse(legacy.honoursJsonOutputOrder(Optional.of(SerializationFormat.RUNE_JSON)));
+        assertFalse(legacy.honoursJsonOutputOrder(Optional.of(SerializationFormat.XML)));
     }
 
     /**
@@ -204,6 +278,7 @@ class DefaultModelSerialisationTest {
      * serializer per type on first use, so flipping {@code MapperFeature} on a mapper that has already
      * written that type has no effect.
      */
+    @SuppressWarnings("deprecation")
     private boolean sortsPropertiesAlphabetically(ClassLoader classLoader, boolean sortJsonPropertiesAlphabetically)
             throws JsonProcessingException {
         ObjectWriter writer = DefaultModelSerialisation.resolve(classLoader).createWriter(sortJsonPropertiesAlphabetically);

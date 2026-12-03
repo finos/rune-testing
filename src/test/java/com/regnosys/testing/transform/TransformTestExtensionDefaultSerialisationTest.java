@@ -21,7 +21,6 @@ package com.regnosys.testing.transform;
  */
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
 import com.google.inject.AbstractModule;
 import org.finos.rune.mapper.RuneJsonObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,6 @@ import java.lang.reflect.Field;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * Verifies {@link TransformTestExtension} resolves its default JSON mapper/writer through
@@ -53,10 +51,8 @@ class TransformTestExtensionDefaultSerialisationTest {
                 }, Path.of("unused"), Object.class);
 
         ObjectMapper defaultJsonObjectMapper = getField(extension, "defaultJsonObjectMapper", ObjectMapper.class);
-        ObjectWriter jsonObjectWriter = getField(extension, "jsonObjectWriter", ObjectWriter.class);
 
         assertFalse(defaultJsonObjectMapper instanceof RuneJsonObjectMapper);
-        assertNotNull(jsonObjectWriter);
     }
 
     private <T> T getField(Object target, String fieldName, Class<T> type) throws Exception {

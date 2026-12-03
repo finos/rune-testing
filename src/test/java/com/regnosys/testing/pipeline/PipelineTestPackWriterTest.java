@@ -23,9 +23,15 @@ package com.regnosys.testing.pipeline;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.google.common.collect.ImmutableMap;
+import com.regnosys.rosetta.common.transform.FunctionNameHelper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
 import com.regnosys.rosetta.common.transform.PipelineModel;
 import com.regnosys.rosetta.common.transform.TestPackModel;
 import com.regnosys.rosetta.common.transform.TransformType;
+import com.rosetta.model.lib.RosettaModelObject;
 import com.regnosys.rosetta.common.validation.ValidationReport;
 import com.regnosys.testing.validation.ValidationSummariser;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,10 +40,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import jakarta.inject.Inject;
 import org.slf4j.LoggerFactory;
+import javax.xml.validation.Validator;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.function.Predicate;
@@ -46,6 +54,7 @@ import static com.regnosys.testing.pipeline.PipelineFilter.equalsTo;
 import static com.regnosys.testing.pipeline.PipelineFilter.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PipelineTestPackWriterTest {
@@ -56,6 +65,18 @@ public class PipelineTestPackWriterTest {
 
     @Inject
     PipelineTestHelper helper;
+
+    @Inject
+    private PipelineTreeBuilder pipelineTreeBuilder;
+
+    @Inject
+    private PipelineModelBuilder pipelineModelBuilder;
+
+    @Inject
+    private PipelineFunctionRunnerProvider functionRunnerProvider;
+
+    @Inject
+    private FunctionNameHelper functionNameHelper;
 
     @BeforeEach
     void setUp() {
@@ -174,7 +195,7 @@ public class PipelineTestPackWriterTest {
 
         PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
                 .starting(TransformType.ENRICH, helper.startClass())
-                .add(helper.startClass(), TransformType.REPORT, helper.middleAClass(), equalsTo("test-pack-1"))
+                .add(PipelineLink.of(helper.startClass(), TransformType.REPORT, helper.middleAClass()).withTestPackIdFilter(equalsTo("test-pack-1")))
                 .add(helper.startClass(), TransformType.REPORT, helper.middleBClass())
                 .add(helper.middleAClass(), TransformType.PROJECTION, helper.endAClass())
                 .strictUniqueIds()
@@ -211,6 +232,132 @@ public class PipelineTestPackWriterTest {
 
         assertFileExists(tempDir, "regulatory-reporting/output/start/test-pack-1/sample-1-1.json");
         assertFileExists(tempDir, "enrich/output/start/middle/test-pack-1/sample-1-1.json");
+    }
+
+    @Test
+    void writeTestPacksGivesEachLinkItsOwnJsonOutputOrder(@TempDir Path tempDir) throws Exception {
+        Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
+        Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
+
+        List<String> orderByFunction = Collections.synchronizedList(new ArrayList<>());
+        PipelineFunctionRunnerProvider recordingProvider = new OrderedPipelineFunctionRunnerProvider((transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                                                            jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator) -> {
+            orderByFunction.add(functionType.getSimpleName() + "=" + jsonOutputOrder);
+            return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                    jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator);
+        });
+        PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
+
+        // Middle runs under two upstreams; only its link from Start is alphabetical, and the tree default does not
+        // reach projections. Mapping the output type to JSON makes every function a JSON projection.
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .add(PipelineLink.of(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL))
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
+                .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
+                .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.JSON))
+                .withDefaultJsonOutputOrder(JsonOutputOrder.ALPHABETICAL)
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+        writer.writeTestPacks(chain);
+
+        assertEquals(List.of("Middle=ALPHABETICAL", "Middle=NATURAL", "MiddleA=NATURAL", "Start=NATURAL"),
+                orderByFunction.stream().sorted().collect(Collectors.toList()));
+    }
+
+    @Test
+    void writeTestPacksCallsTheReleasedCreateForANaturalLink(@TempDir Path tempDir) throws Exception {
+        Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
+        Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
+
+        List<String> createByFunction = Collections.synchronizedList(new ArrayList<>());
+        PipelineFunctionRunnerProvider recordingProvider = new PipelineFunctionRunnerProvider() {
+            @Override
+            public PipelineFunctionRunner create(TransformType transformType, Class<? extends RosettaModelObject> inputType, Class<?> functionType,
+                                                 PipelineModel.Serialisation inputSerialisation, PipelineModel.Serialisation outputSerialisation,
+                                                 ObjectMapper jsonObjectMapper, ObjectWriter jsonObjectWriter, Validator outputXsdValidator) {
+                createByFunction.add(functionType.getSimpleName() + "=released");
+                return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                        jsonObjectMapper, jsonObjectWriter, outputXsdValidator);
+            }
+
+            @Override
+            public PipelineFunctionRunner create(TransformType transformType, Class<? extends RosettaModelObject> inputType, Class<?> functionType,
+                                                 PipelineModel.Serialisation inputSerialisation, PipelineModel.Serialisation outputSerialisation,
+                                                 ObjectMapper jsonObjectMapper, ObjectWriter jsonObjectWriter, JsonOutputOrder jsonOutputOrder,
+                                                 Validator outputXsdValidator) {
+                createByFunction.add(functionType.getSimpleName() + "=" + jsonOutputOrder);
+                return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                        jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator);
+            }
+        };
+        PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
+
+        writer.writeTestPacks(new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .add(PipelineLink.of(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.ALPHABETICAL))
+                .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.JSON))
+                .strictUniqueIds()
+                .withWritePath(tempDir));
+
+        assertEquals(List.of("Middle=ALPHABETICAL", "Start=released"), createByFunction.stream().sorted().collect(Collectors.toList()));
+    }
+
+    @Test
+    void writeTestPacksFailsWhenAJsonOutputOrderNamesALinkNotInTheTree(@TempDir Path tempDir) {
+        // Middle is never added, so its link to End never becomes a node
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .add(PipelineLink.of(helper.middleClass(), TransformType.ENRICH, helper.endClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL))
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> pipelineTestPackWriter.writeTestPacks(chain));
+        assertTrue(e.getMessage().contains("not in the pipeline tree"), e.getMessage());
+        assertTrue(e.getMessage().contains(helper.endClass().getName()), e.getMessage());
+    }
+
+    @Test
+    void writeTestPacksFailsWhenAJsonOutputOrderNamesALinkWithAnotherProjectionFormat(@TempDir Path tempDir) {
+        // Mapping the output type to XML makes every function an XML projection
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .add(PipelineLink.of(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL))
+                .withOutputSerialisationFormatMap(ImmutableMap.of(helper.someTypeClass(), PipelineModel.Serialisation.Format.XML))
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> pipelineTestPackWriter.writeTestPacks(chain));
+        assertTrue(e.getMessage().contains("neither a JSON projection"), e.getMessage());
+    }
+
+    @Test
+    void writeTestPacksGivesEachLinkOnTheDefaultWriterItsOwnJsonOutputOrder(@TempDir Path tempDir) throws Exception {
+        Path inputPath = Files.createDirectories(tempDir.resolve(TransformType.ENRICH.getResourcePath()).resolve("input").resolve("test-pack-1"));
+        Files.write(inputPath.resolve("sample-1-1.json"), "{\"name\": \"1-1\"}".getBytes());
+
+        List<String> sortingByFunction = Collections.synchronizedList(new ArrayList<>());
+        PipelineFunctionRunnerProvider recordingProvider = new OrderedPipelineFunctionRunnerProvider((transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                                                            jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator) -> {
+            sortingByFunction.add(functionType.getSimpleName() + "=" + jsonObjectWriter.isEnabled(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY));
+            return functionRunnerProvider.create(transformType, inputType, functionType, inputSerialisation, outputSerialisation,
+                    jsonObjectMapper, jsonObjectWriter, jsonOutputOrder, outputXsdValidator);
+        });
+        PipelineTestPackWriter writer = new PipelineTestPackWriter(pipelineTreeBuilder, recordingProvider, pipelineModelBuilder, functionNameHelper);
+
+        // No function has a projection format, so each is written by the default writer; Middle runs under two
+        // upstreams and only its link from Start is natural
+        PipelineTreeConfig chain = new PipelineTreeConfig("testPrefix")
+                .starting(TransformType.ENRICH, helper.startClass())
+                .add(PipelineLink.of(helper.startClass(), TransformType.ENRICH, helper.middleClass()).withJsonOutputOrder(JsonOutputOrder.NATURAL))
+                .add(helper.startClass(), TransformType.ENRICH, helper.middleAClass())
+                .add(helper.middleAClass(), TransformType.ENRICH, helper.middleClass())
+                .strictUniqueIds()
+                .withWritePath(tempDir);
+        writer.writeTestPacks(chain);
+
+        assertEquals(List.of("Middle=false", "Middle=true", "MiddleA=true", "Start=true"),
+                sortingByFunction.stream().sorted().collect(Collectors.toList()));
     }
 
     @Test
