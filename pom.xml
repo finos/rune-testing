@@ -93,11 +93,9 @@
         <java.enforced.version>[21,22)</java.enforced.version>
         <maven.compiler.release>21</maven.compiler.release>
 
-        <rune.dsl.version>9.98.2</rune.dsl.version>
+        <rune.dsl.version>9.99.0</rune.dsl.version>
         <rosetta.common.version>0.0.0.11.x.x-SNAPSHOT</rosetta.common.version>
 
-        <xtext.version>2.38.0</xtext.version>
-        <guice.version>6.0.0</guice.version>
         <unruly.version>1.6</unruly.version>
         <kotlin.version>2.5.0</kotlin.version>
         <jmock.version>2.12.0</jmock.version>
@@ -105,14 +103,11 @@
         <!-- Pins the FastInfoset that jaxb-runtime 2.3.1 brings in transitively (1.2.15),
              for CVE-2026-148633. 2.1.2 is the first release with the fix, and keeps the same packages and API -->
         <fastinfoset.version>2.1.2</fastinfoset.version>
-        <guava.version>33.8.0-jre</guava.version>
         <!-- org.checkerframework.checker.nullness.qual.Nullable, used by RosettaFileNameValidator -
              guava up to 33.7 supplied a @Nullable transitively, 33.7 dropped it -->
         <checker-qual.version>3.43.0</checker-qual.version>
-        <plexus-utils.version>3.6.1</plexus-utils.version>
         <!-- Pins the jackson-databind that arrives transitively via rune-common,
              so a scan does not depend on which rune-common snapshot is deployed -->
-        <jackson.version>2.23.1</jackson.version>
         <!-- Matches the version resolved transitively via
              rune-common -> rune-maven-plugin -> maven-plugin-api -> maven-artifact -->
         <maven-artifact.version>3.9.14</maven-artifact.version>
@@ -122,10 +117,6 @@
         <gpg.passphrase>configured-by-release-profile</gpg.passphrase>
 
         <!-- test -->
-        <junit.version>5.9.1</junit.version>
-        <mockito.version>5.12.0</mockito.version>
-        <hamcrest.version>2.2</hamcrest.version>
-        <logback.version>1.5.38</logback.version>
 
         <!-- plugins -->
         <maven-enforcer-plugin.version>3.3.0</maven-enforcer-plugin.version>
@@ -169,9 +160,9 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.fasterxml.jackson</groupId>
-                <artifactId>jackson-bom</artifactId>
-                <version>${jackson.version}</version>
+                <groupId>org.finos.rune</groupId>
+                <artifactId>rune-bom</artifactId>
+                <version>${rune.dsl.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -191,35 +182,9 @@
                 <version>${rosetta.common.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.google.inject</groupId>
-                <artifactId>guice</artifactId>
-                <version>${guice.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.eclipse.xtext</groupId>
-                <artifactId>xtext-dev-bom</artifactId>
-                <version>${xtext.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.junit</groupId>
-                <artifactId>junit-bom</artifactId>
-                <version>${junit.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
                 <groupId>javax.xml.bind</groupId>
                 <artifactId>jaxb-api</artifactId>
                 <version>${jaxb.version}</version>
-            </dependency>
-            <dependency>
-                <!-- Override the transitive version pulled in by org.finos.rune:rune-maven-plugin
-                     to fix CVE-2025-67030 (directory traversal in Expand#extractFile). -->
-                <groupId>org.codehaus.plexus</groupId>
-                <artifactId>plexus-utils</artifactId>
-                <version>${plexus-utils.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.glassfish.jaxb</groupId>
@@ -232,36 +197,9 @@
                 <version>${fastinfoset.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.google.guava</groupId>
-                <artifactId>guava</artifactId>
-                <version>${guava.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>org.checkerframework</groupId>
                 <artifactId>checker-qual</artifactId>
                 <version>${checker-qual.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.junit.jupiter</groupId>
-                <artifactId>junit-jupiter-api</artifactId>
-                <version>${junit.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.junit.jupiter</groupId>
-                <artifactId>junit-jupiter-engine</artifactId>
-                <version>${junit.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.mockito</groupId>
-                <artifactId>mockito-bom</artifactId>
-                <version>${mockito.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.hamcrest</groupId>
-                <artifactId>hamcrest</artifactId>
-                <version>${hamcrest.version}</version>
             </dependency>
             <dependency>
                 <groupId>co.unruly</groupId>
@@ -277,16 +215,6 @@
                 <groupId>org.jetbrains.kotlin</groupId>
                 <artifactId>kotlin-test-junit</artifactId>
                 <version>${kotlin.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ch.qos.logback</groupId>
-                <artifactId>logback-classic</artifactId>
-                <version>${logback.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ch.qos.logback</groupId>
-                <artifactId>logback-core</artifactId>
-                <version>${logback.version}</version>
             </dependency>
             <dependency>
                 <!-- Declared directly because DefaultModelSerialisation uses ComparableVersion at compile
