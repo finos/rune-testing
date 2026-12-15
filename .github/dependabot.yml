@@ -1,0 +1,89 @@
+version: 2
+
+# No `registries:` block is needed. Every dependency resolves from Maven
+# Central.
+
+updates:
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/London
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - java
+    # com.regnosys and Rune artifacts are bumped deliberately as part of
+    # release coordination, not by a bot.
+    # xtext-dev-bom, guava, jaxb-runtime and cxf-xjc-plugin are kept off
+    # minor/major bumps entirely - only patch updates are allowed through,
+    # and standalone rather than grouped.
+    ignore:
+      - dependency-name: com.regnosys*
+      - dependency-name: org.finos.rune*
+      # maven-artifact.version is pinned to match what rune-maven-plugin
+      # (via maven-plugin-api) resolves it to at the current rune.dsl.version -
+      # a value only a human tracing that chain can set correctly, not a bot.
+      - dependency-name: org.apache.maven:maven-artifact
+      # plexus-utils.version overrides the transitive version pulled in via
+      # maven-plugin-api to fix CVE-2025-67030 - needs to stay reviewed by a
+      # human, not bumped independently by a bot.
+      - dependency-name: org.codehaus.plexus:plexus-utils
+      - dependency-name: org.eclipse.xtext:xtext-dev-bom
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: com.google.guava:guava
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      # Guice stays on major version 6 - minor/patch updates are fine.
+      - dependency-name: com.google.inject*
+        update-types:
+          - version-update:semver-major
+      # jaxb-runtime 3.x/4.x only registers a jakarta.xml.bind.JAXBContextFactory
+      # provider, not javax.xml.bind's - so FpMLSchemeEnumReader and
+      # IsoCurrencySchemeEnumReader, which call javax.xml.bind.JAXBContext.
+      # newInstance() directly, still compile against the untouched
+      # javax.xml.bind:jaxb-api pin but throw JAXBException ("Implementation
+      # of JAXB-API has not been found") at runtime - confirmed by bumping
+      # jaxb-runtime alone and invoking JAXBContext.newInstance() directly.
+      # Neither reader has a test that exercises that path, so a bot bump
+      # here would pass CI and break silently at runtime.
+      - dependency-name: org.glassfish.jaxb*
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      # cxf-xjc-plugin runs unconditionally at generate-sources (not behind
+      # a profile), regenerating src/generated/java on every build. 4.x
+      # emits jakarta.xml.bind-annotated classes, which fail to compile
+      # against the still-javax jaxb-api/jaxb-runtime pinned above -
+      # confirmed by bumping cxf-xjc-plugin alone: `mvn compile` fails with
+      # "package jakarta.xml.bind.annotation does not exist". Bump together
+      # with jaxb-runtime, deliberately, not by a bot.
+      - dependency-name: org.apache.cxf:cxf-xjc-plugin
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+    # One PR for routine minor/patch drift; majors still come through
+    # individually so they get read properly.
+    groups:
+      maven-minor-and-patch:
+        exclude-patterns:
+          - org.eclipse.xtext:xtext-dev-bom
+          - com.google.guava:guava
+          - org.glassfish.jaxb*
+          - org.apache.cxf:cxf-xjc-plugin
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies

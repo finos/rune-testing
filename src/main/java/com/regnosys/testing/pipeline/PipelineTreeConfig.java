@@ -32,22 +32,35 @@ import com.rosetta.model.lib.functions.RosettaFunction;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class PipelineTreeConfig {
 
+    // Links added without a filter store this, so a filter added for the same link elsewhere unions to all test packs
+    private static final Predicate<String> ALL_TEST_PACKS = testPackId -> true;
+
     private final List<TransformFunction> starting = new ArrayList<>();
     private final String modelId;
     private final Multimap<Class<? extends RosettaFunction>, TransformFunction> conf = ArrayListMultimap.create();
-    
+    private final Map<Edge, Predicate<String>> edgeTestPackIdFilters = new HashMap<>();
+    private final Map<Edge, JsonOutputOrder> edgeJsonOutputOrders = new HashMap<>();
+
     private ImmutableMap<Class<?>, String> xmlConfigMap;
     private ImmutableMap<Class<?>, String> xmlSchemaMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> inputSerialisationFormatMap;
     private ImmutableMap<Class<?>, PipelineModel.Serialisation.Format> outputSerialisationFormatMap;
-    private Boolean sortJsonPropertiesAlphabetically;
+    // Set with withDefaultJsonOutputOrder, so writing the test packs checks it applies
+    private JsonOutputOrder defaultJsonOutputOrder;
+    // Set with the deprecated withSortJsonPropertiesAlphabetically, which never failed and still does not
+    private boolean sortJsonPropertiesAlphabetically = true;
     private PipelineTestPackFilter pipelineTestPackFilter;
     private boolean strictUniqueIds;
     private Path writePath;
@@ -80,8 +93,25 @@ public class PipelineTreeConfig {
         return strictUniqueIds;
     }
 
+    /**
+     * Adds a starting function: a node with no upstream function, which reads its samples from its transform type's
+     * input folder. It generates every test pack found there, subject only to the tree-wide filter.
+     */
     public PipelineTreeConfig starting(TransformType transformType, Class<? extends RosettaFunction> function) {
+        return addStarting(transformType, function, ALL_TEST_PACKS);
+    }
+
+    /**
+     * Adds a starting function that only generates test packs whose id matches the given filter, as
+     * {@link PipelineLink#withTestPackIdFilter(Predicate)} does.
+     */
+    public PipelineTreeConfig starting(TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
+        return addStarting(transformType, function, testPackIdFilter);
+    }
+
+    private PipelineTreeConfig addStarting(TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
         starting.add(new TransformFunction(function, transformType));
+        addEdgeTestPackIdFilter(new Edge(null, function), testPackIdFilter);
         return this;
     }
 
@@ -89,10 +119,76 @@ public class PipelineTreeConfig {
         return starting;
     }
 
+    /**
+     * Adds a function that reads the output of the upstream function, with no filter on that link: it generates every
+     * test pack its upstream function generated.
+     */
     public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function) {
-        TransformFunction current = new TransformFunction(function, transformType);
-        conf.put(upstreamFunction, current);
+        return addLink(upstreamFunction, transformType, function, ALL_TEST_PACKS);
+    }
+
+    /**
+     * Adds a downstream function that, when fed by the given upstream function, only generates test packs whose id matches
+     * the given filter, as {@link PipelineLink#withTestPackIdFilter(Predicate)} does.
+     */
+    public PipelineTreeConfig add(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
+        return addLink(upstreamFunction, transformType, function, testPackIdFilter);
+    }
+
+    private PipelineTreeConfig addLink(Class<? extends RosettaFunction> upstreamFunction, TransformType transformType, Class<? extends RosettaFunction> function, Predicate<String> testPackIdFilter) {
+        conf.put(upstreamFunction, new TransformFunction(function, transformType));
+        addEdgeTestPackIdFilter(new Edge(upstreamFunction, function), testPackIdFilter);
         return this;
+    }
+
+    /**
+     * Adds a link with its settings: a starting function for {@link PipelineLink#starting}, else a function reading
+     * its upstream function's output, as {@code starting} and {@code add} do.
+     *
+     * @throws IllegalArgumentException if the link was already added with a different {@link JsonOutputOrder}
+     */
+    public PipelineTreeConfig add(PipelineLink link) {
+        Objects.requireNonNull(link, "link");
+        Edge edge = new Edge(link.getUpstreamFunction(), link.getFunction());
+        link.getJsonOutputOrder().ifPresent(jsonOutputOrder -> {
+            JsonOutputOrder existing = edgeJsonOutputOrders.putIfAbsent(edge, jsonOutputOrder);
+            if (existing != null && existing != jsonOutputOrder) {
+                throw new IllegalArgumentException("Link " + edge + " given JSON output order " + existing + " and " + jsonOutputOrder);
+            }
+        });
+        Predicate<String> testPackIdFilter = link.getTestPackIdFilter().orElse(ALL_TEST_PACKS);
+        if (link.getUpstreamFunction() == null) {
+            addStarting(link.getTransformType(), link.getFunction(), testPackIdFilter);
+        } else {
+            addLink(link.getUpstreamFunction(), link.getTransformType(), link.getFunction(), testPackIdFilter);
+        }
+        return this;
+    }
+
+    /** The order set on the link from {@code upstreamFunction} (null for a starting function) to {@code function}, if any. */
+    Optional<JsonOutputOrder> getLinkJsonOutputOrder(Class<?> upstreamFunction, Class<?> function) {
+        return Optional.ofNullable(edgeJsonOutputOrders.get(new Edge(upstreamFunction, function)));
+    }
+
+    /** The links added with their own {@link JsonOutputOrder}. */
+    Set<Edge> getJsonOutputOrderLinks() {
+        return Collections.unmodifiableSet(edgeJsonOutputOrders.keySet());
+    }
+
+    /**
+     * Records the test pack filter for a link. A link added more than once keeps the union (OR) of its filters, so
+     * adding it again with a different filter widens it, and adding it with {@code ALL_TEST_PACKS} leaves it unfiltered.
+     */
+    private void addEdgeTestPackIdFilter(Edge edge, Predicate<String> testPackIdFilter) {
+        edgeTestPackIdFilters.merge(edge, testPackIdFilter, Predicate::or);
+    }
+
+    /**
+     * Returns the test pack filter for the link from the upstream function (null for a starting function) to the function.
+     * Links without a filter accept all test packs.
+     */
+    Predicate<String> getEdgeTestPackIdFilter(Class<? extends RosettaFunction> upstreamFunction, Class<? extends RosettaFunction> function) {
+        return edgeTestPackIdFilters.getOrDefault(new Edge(upstreamFunction, function), ALL_TEST_PACKS);
     }
 
     public PipelineTreeConfig withWritePath(Path writePath) {
@@ -186,13 +282,51 @@ public class PipelineTreeConfig {
         return transformFunctions.stream().map(TransformFunction::getTransformType).findFirst().orElse(null);
     }
 
-    public PipelineTreeConfig withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
-        this.sortJsonPropertiesAlphabetically = sortJsonPropertiesAlphabetically;
+    /**
+     * Sets the property order of the {@code JSON} output the model's default writer writes, for links without their
+     * own; see {@link JsonOutputOrder}. Writing the test packs fails if the model's default writer is rune-json, which
+     * keeps its own order.
+     */
+    public PipelineTreeConfig withDefaultJsonOutputOrder(JsonOutputOrder defaultJsonOutputOrder) {
+        this.defaultJsonOutputOrder = Objects.requireNonNull(defaultJsonOutputOrder, "defaultJsonOutputOrder");
         return this;
     }
 
+    boolean isDefaultJsonOutputOrderSet() {
+        return defaultJsonOutputOrder != null;
+    }
+
+    public JsonOutputOrder getDefaultJsonOutputOrder() {
+        if (defaultJsonOutputOrder != null) {
+            return defaultJsonOutputOrder;
+        }
+        return sortJsonPropertiesAlphabetically ? JsonOutputOrder.ALPHABETICAL : JsonOutputOrder.NATURAL;
+    }
+
+    /** @deprecated Use {@link #withDefaultJsonOutputOrder(JsonOutputOrder)}. */
+    @Deprecated
+    public PipelineTreeConfig withSortJsonPropertiesAlphabetically(boolean sortJsonPropertiesAlphabetically) {
+        this.sortJsonPropertiesAlphabetically = sortJsonPropertiesAlphabetically;
+        this.defaultJsonOutputOrder = null;
+        return this;
+    }
+
+    /** @deprecated Use {@link #getDefaultJsonOutputOrder()}. */
+    @Deprecated
     public boolean isSortJsonPropertiesAlphabetically() {
-        return Optional.ofNullable(sortJsonPropertiesAlphabetically).orElse(true);
+        return getDefaultJsonOutputOrder() == JsonOutputOrder.ALPHABETICAL;
+    }
+
+    /**
+     * A link in the tree: the upstream function (null for a starting function) and the function that reads its output.
+     * Test pack filters and JSON output orders are keyed by link, so two links are equal when both functions are.
+     */
+    record Edge(Class<?> upstreamFunction, Class<?> function) {
+
+        @Override
+        public String toString() {
+            return (upstreamFunction == null ? "(start)" : upstreamFunction.getName()) + " -> " + function.getName();
+        }
     }
 
     static class TransformFunction {

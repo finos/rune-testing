@@ -264,7 +264,7 @@
          </Value>
          <Value>
             <SimpleValue>A restriction on transactions that would fundamentally change the nature
-                    of the borrower’s business.</SimpleValue>
+                    of the borrower's business.</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -289,7 +289,7 @@
          <Value>
             <SimpleValue>An obligation of the borrower to maintain approvals, licenses,
                     authorizations, etc., required by any governmental agency necessary under the
-                    laws of the borrower’s country pertaining to the credit agreement.</SimpleValue>
+                    laws of the borrower's country pertaining to the credit agreement.</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -361,7 +361,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>An obligation to prohibits additional liens against the borrower’s
+            <SimpleValue>An obligation to prohibits additional liens against the borrower's
                     assets. Often there are permitted lien types specified. Examples of permitted
                     liens include (a) additional liens favorable to existing lenders, (b)
                     grandfathered liens, (c) permitted encumbrances, (d)purchase money liens (covers

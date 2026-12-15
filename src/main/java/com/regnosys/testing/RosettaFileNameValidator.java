@@ -22,8 +22,8 @@ package com.regnosys.testing;
 
 import com.google.common.collect.ImmutableList;
 import com.regnosys.rosetta.common.util.Pair;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
-import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +34,8 @@ import java.util.stream.Collectors;
 
 public class RosettaFileNameValidator {
 
+    // "synonym" is retained for backwards compatibility: synonym syntax has been removed from the Rune DSL,
+    // but older Rune projects may still contain validly-named "-synonym.rosetta" files.
     private static final List<String> VALID_SUFFIX = ImmutableList.of("func", "rule", "enum", "type", "synonym", "desc");
     private final String modelShortName;
     private final Path pathToRosettaFiles;

@@ -277,7 +277,7 @@ External Schemes (represented in Specification, not in XML)
 
 Additional Information
 ======================
-The Coding Schemes follow the content model defined by the CodeList.xsd schema file.
+The Coding Schemes follow the content model defined by the genericode.xsd schema file.
 
 The FpML coding Schemes have been validated using Xerces J v 2.4.1.
 

@@ -42,7 +42,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>A commodity pool as defined in CFTC CEA § 2(h)(7)(C).</SimpleValue>
+            <SimpleValue>A commodity pool as defined in CFTC CEA Section 2(h)(7)(C).</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -78,7 +78,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>A major security based swap participant as defined in CFTC CEA §
+            <SimpleValue>A major security based swap participant as defined in CFTC CEA Section
                     2(h)(7)(C).</SimpleValue>
          </Value>
       </Row>
@@ -90,7 +90,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>A major swap participant as defined in CFTC CEA § 2(h)(7)(C).</SimpleValue>
+            <SimpleValue>A major swap participant as defined in CFTC CEA Section 2(h)(7)(C).</SimpleValue>
          </Value>
       </Row>
       <Row>
@@ -124,7 +124,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>A security-based swap dealer as defined in CFTC CEA §
+            <SimpleValue>A security-based swap dealer as defined in CFTC CEA Section
                     2(h)(7)(C).</SimpleValue>
          </Value>
       </Row>
@@ -136,7 +136,7 @@
             <SimpleValue>FpML</SimpleValue>
          </Value>
          <Value>
-            <SimpleValue>A swap dealer as defined in CFTC CEA § 2(h)(7)(C).</SimpleValue>
+            <SimpleValue>A swap dealer as defined in CFTC CEA Section 2(h)(7)(C).</SimpleValue>
          </Value>
       </Row>
    </SimpleCodeList>
