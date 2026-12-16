@@ -17,32 +17,31 @@ updates:
       - java
     # com.regnosys and Rune artifacts are bumped deliberately as part of
     # release coordination, not by a bot.
-    # xtext-dev-bom, guava, jaxb-runtime and cxf-xjc-plugin are kept off
-    # minor/major bumps entirely - only patch updates are allowed through,
-    # and standalone rather than grouped.
+    # Versions managed by org.finos.rune:rune-bom (and the Xtend and slf4j
+    # artifacts that must match them) are bumped in the DSL and arrive here
+    # with rune.dsl.version, so a bot must not move them separately.
+    # jaxb-runtime and cxf-xjc-plugin are kept off minor/major bumps
+    # entirely - only patch updates are allowed through, and standalone
+    # rather than grouped.
     ignore:
       - dependency-name: com.regnosys*
       - dependency-name: org.finos.rune*
+      - dependency-name: org.eclipse.xtext*
+      - dependency-name: org.eclipse.xtend*
+      - dependency-name: org.eclipse.emf*
+      - dependency-name: com.fasterxml.jackson*
+      - dependency-name: com.google.guava:guava
+      - dependency-name: com.google.inject*
+      - dependency-name: org.junit*
+      - dependency-name: org.mockito*
+      - dependency-name: org.hamcrest*
+      - dependency-name: ch.qos.logback*
+      - dependency-name: org.slf4j*
+      - dependency-name: org.codehaus.plexus:plexus-utils
       # maven-artifact.version is pinned to match what rune-maven-plugin
       # (via maven-plugin-api) resolves it to at the current rune.dsl.version -
       # a value only a human tracing that chain can set correctly, not a bot.
       - dependency-name: org.apache.maven:maven-artifact
-      # plexus-utils.version overrides the transitive version pulled in via
-      # maven-plugin-api to fix CVE-2025-67030 - needs to stay reviewed by a
-      # human, not bumped independently by a bot.
-      - dependency-name: org.codehaus.plexus:plexus-utils
-      - dependency-name: org.eclipse.xtext:xtext-dev-bom
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
-      - dependency-name: com.google.guava:guava
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
-      # Guice stays on major version 6 - minor/patch updates are fine.
-      - dependency-name: com.google.inject*
-        update-types:
-          - version-update:semver-major
       # jaxb-runtime 3.x/4.x only registers a jakarta.xml.bind.JAXBContextFactory
       # provider, not javax.xml.bind's - so FpMLSchemeEnumReader and
       # IsoCurrencySchemeEnumReader, which call javax.xml.bind.JAXBContext.
@@ -72,8 +71,6 @@ updates:
     groups:
       maven-minor-and-patch:
         exclude-patterns:
-          - org.eclipse.xtext:xtext-dev-bom
-          - com.google.guava:guava
           - org.glassfish.jaxb*
           - org.apache.cxf:cxf-xjc-plugin
         update-types:
