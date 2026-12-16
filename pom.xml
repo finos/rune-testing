@@ -92,7 +92,7 @@
         <java.enforced.version>[21,22)</java.enforced.version>
         <maven.compiler.release>21</maven.compiler.release>
 
-        <rune.dsl.version>10.17.2</rune.dsl.version>
+        <rune.dsl.version>10.17.3</rune.dsl.version>
         <rune.common.version>0.0.0.main-SNAPSHOT</rune.common.version>
 
         <unruly.version>1.6</unruly.version>
@@ -163,16 +163,6 @@
                 <version>${rune.dsl.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.finos.rune</groupId>
-                <artifactId>rune-lang</artifactId>
-                <version>${rune.dsl.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.finos.rune</groupId>
-                <artifactId>rune-testing</artifactId>
-                <version>${rune.dsl.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.finos.rune-common</groupId>
