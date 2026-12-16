@@ -93,7 +93,7 @@
         <java.enforced.version>[21,22)</java.enforced.version>
         <maven.compiler.release>21</maven.compiler.release>
 
-        <rune.dsl.version>9.99.0</rune.dsl.version>
+        <rune.dsl.version>9.99.2</rune.dsl.version>
         <rosetta.common.version>0.0.0.11.x.x-SNAPSHOT</rosetta.common.version>
 
         <unruly.version>1.6</unruly.version>
@@ -165,16 +165,6 @@
                 <version>${rune.dsl.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.finos.rune</groupId>
-                <artifactId>rune-lang</artifactId>
-                <version>${rune.dsl.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.finos.rune</groupId>
-                <artifactId>rune-testing</artifactId>
-                <version>${rune.dsl.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.regnosys</groupId>
