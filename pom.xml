@@ -117,9 +117,9 @@
         <!-- test -->
 
         <!-- plugins -->
-        <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+        <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
-        <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+        <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
         <build-helper-maven-plugin.version>3.9.0</build-helper-maven-plugin.version>
         <cxf-xjc-plugin.version>3.3.4</cxf-xjc-plugin.version>
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
